@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The pure logic of the app, compiled straight from its source. -->
+    <Compile Include="..\TryMe\DockMath.cs" Link="DockMath.cs" />
+    <Compile Include="..\TryMe\RamFormat.cs" Link="RamFormat.cs" />
+    <Compile Include="..\TryMe\TaskbarAutoHide.cs" Link="TaskbarAutoHide.cs" />
+    <Compile Include="..\TryMe\DockPress.cs" Link="DockPress.cs" />
+    <Compile Include="..\TryMe\WindowFit.cs" Link="WindowFit.cs" />
+    <Compile Include="..\TryMe\IconPixels.cs" Link="IconPixels.cs" />
+    <Compile Include="..\TryMe\MacLogic.cs" Link="MacLogic.cs" />
+    <Compile Include="..\TryMe\ChangeJournal.cs" Link="ChangeJournal.cs" />
+    <Compile Include="..\TryMe\CursorFile.cs" Link="CursorFile.cs" />
+    <Compile Include="..\TryMe\BackupStore.cs" Link="BackupStore.cs" />
+    <Compile Include="..\TryMe\Money.cs" Link="Money.cs" />
+    <Compile Include="..\TryMe\WallpaperTurn.cs" Link="WallpaperTurn.cs" />
+    <Compile Include="..\TryMe\NightLightState.cs" Link="NightLightState.cs" />
+    <Compile Include="..\TryMe\DeskLogic.cs" Link="DeskLogic.cs" />
+    <Compile Include="..\TryMe\LivePace.cs" Link="LivePace.cs" />
+    <Compile Include="..\TryMe\Say.cs" Link="Say.cs" />
+    <Compile Include="..\TryMe\Scene.cs" Link="Scene.cs" />
+    <Compile Include="..\TryMe\EdgeMap.cs" Link="EdgeMap.cs" />
+    <Compile Include="..\TryMe\NoticeText.cs" Link="NoticeText.cs" />
+    <Compile Include="..\TryMe\SignInTask.cs" Link="SignInTask.cs" />
+    <Compile Include="..\TryMe\StartSheet.cs" Link="StartSheet.cs" />
+    <Compile Include="..\TryMe\AudioLevels.cs" Link="AudioLevels.cs" />
+    <Compile Include="..\TryMe\ExplorerCorner.cs" Link="ExplorerCorner.cs" />
+    <Compile Include="..\TryMe\ExplorerPlan.cs" Link="ExplorerPlan.cs" />
+    <Compile Include="..\TryMe\StillTimes.cs" Link="StillTimes.cs" />
+    <Compile Include="..\TryMe\Native.cs" Link="Native.cs" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

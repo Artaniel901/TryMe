@@ -1,0 +1,40 @@
+# TryMe
+# Secrets and signing material
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.pvk
+*.snk
+*.cer
+signing/
+keys/
+secrets/
+
+# Build outputs and packages
+target/
+node_modules/
+obj/
+dist/
+*.exe
+*.msi
+*.zip
+*.7z
+*.dll
+*.pdb
+
+# Logs and local data
+*.log
+*.err
+*.tmp
+.vs/
+.idea/
+Thumbs.db
+desktop.ini
+bin/
+/test-output/
