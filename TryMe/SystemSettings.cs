@@ -116,8 +116,11 @@ internal sealed class WallpaperSetting : ISystemSetting
     /// <summary>A slideshow cannot be put back exactly by these values, so TryMe does not replace it.</summary>
     public static bool IsSlideshow() => RegValues.Read(Kind, new[] { "BackgroundType" })["BackgroundType"] == "dw:2";
 
-    /// <summary>Whether another picture can stand in for a while and the user's be put back exactly: only for a plain picture.</summary>
-    public static bool CanReturn() => RegValues.Read(Kind, new[] { "BackgroundType" })["BackgroundType"] is null or "dw:0";
+    /// <summary>
+    /// Whether another picture can stand in for a while and the user's be put back exactly: only for a plain picture
+    /// on a single monitor. Several monitors can have a picture each, and Windows names only one here.
+    /// </summary>
+    public static bool CanReturn() => LiveNative.GetSystemMetrics(80) <= 1 && RegValues.Read(Kind, new[] { "BackgroundType" })["BackgroundType"] is null or "dw:0";
 
     /// <summary>Whether the user is on the virtual desktop on which these values were read: Windows changes only the wallpaper of that one.</summary>
     public static bool IsHere(Dictionary<string, string?>? values)

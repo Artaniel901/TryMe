@@ -54,7 +54,7 @@ public partial class App : Application
         }
         _settings = Settings.Load();
         Say.Language = _settings.Language;
-        _taskbar = new TaskbarAutoHide(ReadTaskbarState, WriteTaskbarState, _settings.TaskbarPrevState);
+        _taskbar = new TaskbarAutoHide(ReadTaskbarState, WriteTaskbarState, _settings.TaskbarPrevState, () => Taskbar != IntPtr.Zero);
         _system = new SystemChanges(_settings, () => _taskbar.Previous ?? ReadTaskbarState());
         if (e.Args.Contains("--quit"))
         {
@@ -123,7 +123,7 @@ public partial class App : Application
         _dock.ShowDock();
         Dispatcher.BeginInvoke(DispatcherPriority.Background, async () =>
         {
-            POINT? click = await StartPicture.Swap();
+            POINT? click = await StartPicture.Swap(_settings.HideTaskbar);
             Settle();
             if (click is { Y: StartPicture.InDock } inDock) _dock.PressResting(inDock.X);
             else if (click is { } place) _bar?.PressAt(place);
@@ -441,7 +441,7 @@ public partial class App : Application
         {
             _taskbar.Restore();
             _hider.Show();
-            _settings.TaskbarPrevState = null;
+            _settings.TaskbarPrevState = _taskbar.Previous;
             _settings.Save();
         }
         catch (Exception e) { Log.Write(e); }

@@ -64,9 +64,9 @@ The volume keys show TryMe's volume line in place of the one from Windows. There
 
 Off until you turn them on: starting with Windows, TryMe's own wallpaper (the hills in the pictures above) and TryMe's own mouse pointers.
 
-Before TryMe changes the taskbar, the colour mode, the wallpaper or the pointers, it writes down your own values, and it puts them back when you quit. If it ever crashes, run `dist\TryMe.exe --quit`, or start TryMe again and quit it. The settings also keep the latest 20 backups, with a **Restore** button.
+Before TryMe changes the taskbar, the colour mode, the wallpaper or the pointers, it writes down your own values, and it puts them back when you quit. If it ever crashes, run `dist\TryMe.exe --quit`, or start TryMe again and quit it. Windows keeps a wallpaper for each virtual desktop: if yours is still missing on one of them, run `dist\TryMe.exe --quit` on that desktop. The settings also keep the latest 20 backups, with a **Restore** button.
 
-With **Start with Windows** on, signing out or restarting does not count as quitting: the taskbar and the icons stay hidden, so that the old desktop does not flash up at the next sign-in. If you use a video, its first picture is your Windows wallpaper during that time. Quit TryMe to get everything back.
+With **Start with Windows** on, signing out or restarting does not count as quitting: the taskbar and the icons stay hidden, so that the old desktop does not flash up at the next sign-in. If you use a video and have one monitor, its first picture is your Windows wallpaper during that time. Quit TryMe to get everything back.
 
 ## Wallpaper videos
 
@@ -94,11 +94,11 @@ TryMe has no telemetry and no account. It goes online in one case: when you type
 
 Notifications are read only while Today is open and are never stored. The list of file names for Spotlight is only in memory, and is dropped two minutes after Spotlight closes. It covers Desktop, Documents, Downloads, Pictures, Videos and Music, and you can turn it off.
 
-To remove TryMe, turn off **Start with Windows**, quit, and delete its folder and the places above.
+To remove TryMe, turn off **Start with Windows**, quit, check that your wallpaper is back, and delete its folder and the places above.
 
 ## Known limits
 
-- It has been used on one laptop, with one screen at 150 % scaling. A second monitor, light mode and battery saver are not tested.
+- It has been used on one laptop, with one screen at 150 % scaling. A second monitor, light mode and battery saver are not tested. If your monitors show different pictures, leave TryMe's wallpaper off: it goes on all of them, and only one of your pictures comes back.
 - TryMe loads nothing into `explorer.exe`, because the anti-cheat of games can object to that. The price is that the row with the column names in File Explorer stays black. The Gallery page stays opaque on purpose, so that photos keep their colours.
 - In light mode, or with transparency effects off, File Explorer stays as Windows made it. So do the file pickers of other apps.
 - Do Not Disturb, Airplane Mode and Night Light use parts of Windows that Microsoft does not document, and the look of File Explorer depends on how its window is built today. An update of Windows can break them. File Explorer windows that TryMe does not recognise stay as Windows made them.
@@ -107,7 +107,7 @@ To remove TryMe, turn off **Start with Windows**, quit, and delete its folder an
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\build.ps1   # build only
-dotnet test TryMe.Tests -c Release                         # 397 tests
+dotnet test TryMe.Tests -c Release                         # 398 tests
 ```
 
 The app is C# and WPF without other libraries. `Starter/Start.cpp` is the small C++ program for the sign-in. The two share one picture format, so change `StartSheet.cs` and `Start.cpp` together.

@@ -32,6 +32,8 @@ FF, VIDEO, OUT = shutil.which(args.ffmpeg), args.video, args.out
 if not FF or not os.path.isfile(VIDEO):
     sys.exit(f'not found: {VIDEO if FF else args.ffmpeg}')
 FF = os.path.abspath(FF)  # Windows starts no program from a relative path with slashes
+if os.path.exists(f'{OUT}.mp4') and os.path.samefile(VIDEO, f'{OUT}.mp4'):
+    sys.exit(f'{VIDEO} would be written over by its own result; give another folder or name')
 os.makedirs(os.path.dirname(OUT) or '.', exist_ok=True)
 W, H = 2560, 1600
 IDLE = 0x40  # IDLE_PRIORITY_CLASS: everything else on the PC goes first

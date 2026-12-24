@@ -6,7 +6,8 @@ namespace TryMe;
 
 /// <summary>
 /// The icons of the Menu Bar and the panels: outlines on a grid of 24 with one stroke for all, in
-/// the colour of the text around them. Shapes from Lucide (ISC licence), except the solid ones.
+/// the colour of the text around them. Shapes from Lucide (ISC licence), the speaker
+/// among them; the other solid ones are drawn for TryMe.
 /// </summary>
 internal sealed class Mark : FrameworkElement
 {

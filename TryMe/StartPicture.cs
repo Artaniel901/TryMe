@@ -129,8 +129,9 @@ internal static class StartPicture
     }
 
     /// <summary>The real windows take the place of the picture between two frames of the screen.</summary>
+    /// <param name="hideTaskbar">The user's choice of now. The picture may be older; then the starter puts the taskbar back.</param>
     /// <returns>Where the user meanwhile clicked on something that only TryMe opens: pixels, or <see cref="InDock"/>.</returns>
-    public static async Task<POINT?> Swap()
+    public static async Task<POINT?> Swap(bool hideTaskbar)
     {
         if (_waiting.Length == 0) return null;
         // WPF draws on a thread of its own and begins a frame only when the one before is on the screen.
@@ -139,7 +140,7 @@ internal static class StartPicture
         DwmFlush();
         Cloak(0);
         _waiting = [];
-        if (SendMessageTimeout(Standing, RealWindows, IntPtr.Zero, IntPtr.Zero, 2, 500, out IntPtr click) == IntPtr.Zero || click == IntPtr.Zero) return null;
+        if (SendMessageTimeout(Standing, RealWindows, hideTaskbar ? 1 : 0, IntPtr.Zero, 2, 500, out IntPtr click) == IntPtr.Zero || click == IntPtr.Zero) return null;
         return new POINT { X = (int)(click.ToInt64() & 0xFFFF), Y = (int)(click.ToInt64() >> 16 & 0xFFFF) };
     }
 

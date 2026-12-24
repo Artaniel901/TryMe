@@ -178,6 +178,19 @@ public class TaskbarAutoHideTests
     }
 
     [Fact]
+    public void Without_a_taskbar_the_old_state_waits_for_the_next_one()
+    {
+        int state = 1;
+        bool there = false; // Explorer is gone
+        var taskbar = new TaskbarAutoHide(() => state, s => state = s, savedPrevious: 0, () => there);
+        taskbar.Restore();
+        Assert.Equal((1, 0), (state, taskbar.Previous));
+        there = true;
+        taskbar.Restore();
+        Assert.Equal((0, null), (state, taskbar.Previous));
+    }
+
+    [Fact]
     public void A_taskbar_that_already_hid_itself_stays_that_way_after_restore()
     {
         int state = 1; // the user's own choice

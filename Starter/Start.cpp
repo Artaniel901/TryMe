@@ -764,6 +764,7 @@ static LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM w, LPARAM l)
     case RealWindows:
         hideWindows();
         s_windowsThere = true;
+        s_hideTaskbar = w == 1; // the picture may be older than the user's choice
         return s_click;
     case RealDesktop:
         hideDesktop();
@@ -860,7 +861,7 @@ int WINAPI wWinMain(HINSTANCE self, HINSTANCE, PWSTR, int)
     {
         hideWindows();
         hideDesktop();
-        if (taskbarHidden && !s_windowsThere) ShowWindow(FindWindowW(L"Shell_TrayWnd", nullptr), SW_SHOWNA); // TryMe did not come
+        if (taskbarHidden && !(s_windowsThere && s_hideTaskbar)) ShowWindow(FindWindowW(L"Shell_TrayWnd", nullptr), SW_SHOWNA); // TryMe did not come, or leaves it there
     }
     mark(s_windowsThere ? "starter ends" : "starter gives up");
     for (std::thread& one : s_opening) one.join();
