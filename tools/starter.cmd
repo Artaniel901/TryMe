@@ -1,7 +1,7 @@
 @echo off
 rem Builds TryMeStart.exe from Starter\Start.cpp. Usage: starter.cmd <folder for the exe> [check]
 rem "check" builds Start-check.exe instead, which draws into files for the tests.
-rem Needs the C++ tools of Visual Studio or of its Build Tools. VSBUILDTOOLS = their folder, if they are not found.
+rem Needs the C++ tools of Visual Studio or of its Build Tools, and a Windows SDK. VSBUILDTOOLS = their folder, if they are not found.
 setlocal
 set "PATH=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer;%PATH%"
 if not defined VSBUILDTOOLS for /f "delims=" %%i in ('vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2^>nul') do set "VSBUILDTOOLS=%%i"
@@ -12,6 +12,10 @@ if not exist "%VSBUILDTOOLS%\VC\Auxiliary\Build\vcvars64.bat" (
 call "%VSBUILDTOOLS%\VC\Auxiliary\Build\vcvars64.bat" >nul 2>nul
 where /q cl || (
     echo starter NOT built: vcvars64.bat did not find the compiler
+    exit /b 3
+)
+where /q rc || (
+    echo starter NOT built: no Windows SDK found
     exit /b 3
 )
 set SRC=%~dp0..\Starter
