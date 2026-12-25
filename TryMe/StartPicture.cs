@@ -129,7 +129,7 @@ internal static class StartPicture
     }
 
     /// <summary>The real windows take the place of the picture between two frames of the screen.</summary>
-    /// <param name="hideTaskbar">The user's choice of now. The picture may be older; then the starter puts the taskbar back.</param>
+    /// <param name="hideTaskbar">The user's choice of now. The picture may be older; then the starter gives the taskbar back.</param>
     /// <returns>Where the user meanwhile clicked on something that only TryMe opens: pixels, or <see cref="InDock"/>.</returns>
     public static async Task<POINT?> Swap(bool hideTaskbar)
     {

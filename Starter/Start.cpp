@@ -682,7 +682,7 @@ static void keepFiles(const std::string& before)
 
 const UINT RealWindows = WM_APP + 1, RealDesktop = WM_APP + 2; // as in StartPicture.cs
 const int InDock = 0xFFFF; // in place of y: x is the number of the icon. The real Dock may be wider by then, with other apps open
-static bool s_windowsThere, s_desktopThere;
+static bool s_windowsThere, s_desktopThere, s_taskbarHidden;
 static LPARAM s_click;
 static std::vector<std::thread> s_opening;
 
@@ -738,6 +738,13 @@ static void open(Dock::Icon& icon)
     });
 }
 
+/// Asked in the same way as the hiding, so that a busy Explorer does it after that.
+static void giveTaskbarBack()
+{
+    if (s_taskbarHidden) ShowWindowAsync(FindWindowW(L"Shell_TrayWnd", nullptr), SW_SHOWNA);
+    s_taskbarHidden = false;
+}
+
 static LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM w, LPARAM l)
 {
     const bool bar = window == s_bar.canvas.window, dock = s_dock.there && window == s_dock.canvas.window;
@@ -764,7 +771,7 @@ static LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM w, LPARAM l)
     case RealWindows:
         hideWindows();
         s_windowsThere = true;
-        s_hideTaskbar = w == 1; // the picture may be older than the user's choice
+        if (!w) giveTaskbarBack(); // the user's choice of now: the picture may be older
         return s_click;
     case RealDesktop:
         hideDesktop();
@@ -826,7 +833,7 @@ int WINAPI wWinMain(HINSTANCE self, HINSTANCE, PWSTR, int)
         mark("glass");
     }
 
-    bool seen = false, explorer = false, taskbar = false, taskbarHidden = false;
+    bool seen = false, explorer = false, taskbar = false;
     const ULONGLONG since = GetTickCount64();
     ULONGLONG numbers = since, windowsAt = 0;
     while (!(s_windowsThere && s_desktopThere))
@@ -847,7 +854,7 @@ int WINAPI wWinMain(HINSTANCE self, HINSTANCE, PWSTR, int)
         if (shows && s_hideTaskbar && IsWindowVisible(s_bar.canvas.window) && tray && IsWindowVisible(tray)) // TryMe does the same as soon as it is there
         {
             ShowWindowAsync(tray, SW_HIDE);
-            taskbarHidden = true;
+            s_taskbarHidden = true;
         }
         if (!shows || s_windowsThere) continue;
 
@@ -861,7 +868,7 @@ int WINAPI wWinMain(HINSTANCE self, HINSTANCE, PWSTR, int)
     {
         hideWindows();
         hideDesktop();
-        if (taskbarHidden && !(s_windowsThere && s_hideTaskbar)) ShowWindow(FindWindowW(L"Shell_TrayWnd", nullptr), SW_SHOWNA); // TryMe did not come, or leaves it there
+        if (!s_windowsThere) giveTaskbarBack(); // TryMe did not come
     }
     mark(s_windowsThere ? "starter ends" : "starter gives up");
     for (std::thread& one : s_opening) one.join();

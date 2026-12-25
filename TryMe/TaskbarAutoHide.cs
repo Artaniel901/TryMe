@@ -10,16 +10,17 @@ public sealed class TaskbarAutoHide
     public const int AutoHideBit = 1;
     readonly Func<int> _get;
     readonly Action<int> _set;
-    readonly Func<bool> _there;
+    readonly Func<nint> _taskbar;
 
     /// <summary>Taskbar state from before our change; null when we hold no change.</summary>
     public int? Previous { get; private set; }
 
-    public TaskbarAutoHide(Func<int> get, Action<int> set, int? savedPrevious, Func<bool>? there = null)
+    /// <param name="taskbar">The window that hears <paramref name="set"/>, zero while there is none.</param>
+    public TaskbarAutoHide(Func<int> get, Action<int> set, int? savedPrevious, Func<nint>? taskbar = null)
     {
         _get = get;
         _set = set;
-        _there = there ?? (() => true);
+        _taskbar = taskbar ?? (() => 1);
         Previous = savedPrevious;
     }
 
@@ -29,11 +30,13 @@ public sealed class TaskbarAutoHide
         _set(Previous.Value | AutoHideBit);
     }
 
-    /// <summary>While Explorer is gone nobody would hear it: then the value stays for the next time.</summary>
+    /// <summary>Forgets the old state only when a taskbar has heard it. Explorer may be gone, or go before it answers; then the next one gets it.</summary>
     public void Restore()
     {
-        if (Previous is not int previous || !_there()) return;
+        if (Previous is not int previous) return;
+        nint there = _taskbar();
+        if (there == 0) return;
         _set(previous);
-        Previous = null;
+        if (_taskbar() == there) Previous = null;
     }
 }

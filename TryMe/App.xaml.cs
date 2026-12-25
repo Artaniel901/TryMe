@@ -54,7 +54,7 @@ public partial class App : Application
         }
         _settings = Settings.Load();
         Say.Language = _settings.Language;
-        _taskbar = new TaskbarAutoHide(ReadTaskbarState, WriteTaskbarState, _settings.TaskbarPrevState, () => Taskbar != IntPtr.Zero);
+        _taskbar = new TaskbarAutoHide(ReadTaskbarState, WriteTaskbarState, _settings.TaskbarPrevState, () => Taskbar);
         _system = new SystemChanges(_settings, () => _taskbar.Previous ?? ReadTaskbarState());
         if (e.Args.Contains("--quit"))
         {
