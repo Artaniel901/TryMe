@@ -183,3 +183,59 @@ internal sealed class CursorSetting : ISystemSetting
             Log.Write("SPI_SETCURSORS failed: " + Marshal.GetLastWin32Error());
     }
 }
+
+/// <summary>
+/// Windows 11 Precision Touchpad 3-finger slide setting. Disabled (0) while TryMe handles
+/// direct 3-finger app swipes without Windows' Alt+Tab picker, and restored live on exit.
+/// </summary>
+internal sealed unsafe class TouchpadSetting : ISystemSetting
+{
+    const string Key = @"Software\Microsoft\Windows\CurrentVersion\PrecisionTouchPad";
+    const string ValueName = "ThreeFingerSlideEnabled";
+    const uint SettingIdThreeFingerSlide = 0x11;
+    const uint CLSCTX_LOCAL_SERVER = 4;
+
+    static readonly Guid ClsidImmersiveShell = new("c2f03a33-21f5-47fa-b4bb-156362a2f239");
+    static readonly Guid IidServiceProvider = new("6d5140c1-7436-11ce-8034-00aa006009fa");
+    static readonly Guid SidTouchpadSettings = new("53660488-8855-460b-a9ab-5cfc6b5012ca");
+    static readonly Guid IidTouchpadSettings = new("4214f6fa-eb36-4e2f-9ca2-23fdc1832df7");
+
+    public string Name => "touchpad";
+
+    public Dictionary<string, string?> Read() => RegValues.Read(Key, new[] { ValueName });
+
+    public void Write(Dictionary<string, string?> values)
+    {
+        RegValues.Write(Key, values);
+        NotifyShell();
+    }
+
+    public static void Set(int value) => new TouchpadSetting().Write(new() { [ValueName] = "dw:" + value });
+
+    public static bool IsDisabled(Dictionary<string, string?> values) => values.GetValueOrDefault(ValueName) == "dw:0";
+
+    public static bool IsDisabled() => IsDisabled(new TouchpadSetting().Read());
+
+    /// <summary>Tell Windows 11's live Precision Touchpad service to reload ThreeFingerSlideEnabled without restarting Explorer.</summary>
+    static void NotifyShell()
+    {
+        IntPtr sp = IntPtr.Zero, tp = IntPtr.Zero;
+        try
+        {
+            Guid clsid = ClsidImmersiveShell, iidSp = IidServiceProvider, sid = SidTouchpadSettings, iidTp = IidTouchpadSettings;
+            if (CoCreateInstance(in clsid, IntPtr.Zero, CLSCTX_LOCAL_SERVER, in iidSp, out sp) != 0 || sp == IntPtr.Zero) return;
+            int hr = ((delegate* unmanaged<IntPtr, Guid*, Guid*, IntPtr*, int>)Com.Slot(sp, 3))(sp, &sid, &iidTp, &tp);
+            if (hr != 0 || tp == IntPtr.Zero) return;
+            _ = ((delegate* unmanaged<IntPtr, uint, int>)Com.Slot(tp, 3))(tp, SettingIdThreeFingerSlide);
+        }
+        catch (Exception e) { Log.Write(e); }
+        finally
+        {
+            Com.Release(ref tp);
+            Com.Release(ref sp);
+        }
+    }
+
+    [DllImport("ole32.dll")]
+    static extern int CoCreateInstance(in Guid clsid, IntPtr outer, uint context, in Guid iid, out IntPtr instance);
+}

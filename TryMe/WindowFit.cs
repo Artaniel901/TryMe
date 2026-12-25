@@ -21,10 +21,12 @@ public static class WindowFit
     static readonly HashSet<string> GameClasses = new(StringComparer.OrdinalIgnoreCase)
         { "UnityWndClass", "UnrealWindow", "SDL_app", "GLFW30", "Engine", "Valve001", "CryENGINE", "LWJGL", "GameWindowClass" };
 
+    public static bool IsGame(string windowClass) => GameClasses.Contains(windowClass);
+
     /// <summary>Whether a new window is an ordinary resizable app window we may size.</summary>
     public static bool Eligible(long style, string windowClass) =>
         (style & WS_CAPTION) == WS_CAPTION && (style & WS_THICKFRAME) != 0 && (style & WS_CHILD) == 0
-        && !GameClasses.Contains(windowClass);
+        && !IsGame(windowClass);
 
     /// <summary>
     /// Whether this app may fill the screen by itself a moment after its window has opened. File Explorer does not: it opens

@@ -244,6 +244,7 @@ internal sealed class MenuBarWindow : Window
             uint what = (uint)wParam.ToInt64();
             if (what == SPI_SETDESKWALLPAPER) WallpaperChanged?.Invoke();
             else if (what == 0 && lParam != IntPtr.Zero && Marshal.PtrToStringUni(lParam) == "ImmersiveColorSet") ColorsChanged?.Invoke();
+            else if (what == SPI_SETHIGHCONTRAST) Dispatcher.BeginInvoke(() => ColorsChanged?.Invoke()); // WPF has to hear of it first
             else if (what == SPI_SETWORKAREA) EnvironmentChanged?.Invoke();
         }
         else if (m is WM_DISPLAYCHANGE or WM_DPICHANGED)

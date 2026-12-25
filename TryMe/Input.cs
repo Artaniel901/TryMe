@@ -20,7 +20,7 @@ internal enum TabKey { Ctrl, Open, Change, Close, CloseAll }
 /// </summary>
 internal sealed class KeyHook : IDisposable
 {
-    public volatile bool AltTab, VolumeKeys, Suspended;
+    public volatile bool AltTab, VolumeKeys, SpaceSlide, Suspended;
     /// <summary>Raised on the UI thread: 1 louder, -1 softer, 0 sound on or off.</summary>
     public event Action<int>? Volume;
     /// <summary>Raised on the UI thread: a step (true = backwards), then Commit or Cancel.</summary>
@@ -28,9 +28,11 @@ internal sealed class KeyHook : IDisposable
     public event Action? Commit, Cancel;
     /// <summary>Called on the hook's own thread, where every key waits for it.</summary>
     public Action<TabKey>? Control;
+    /// <summary>Called on the hook's own thread: -1 left, +1 right on Ctrl+Win+Arrow.</summary>
+    public Action<int>? SpaceStep;
 
     const int WH_KEYBOARD_LL = 13, WM_KEYDOWN = 0x100, WM_SYSKEYDOWN = 0x104, WM_QUIT = 0x12;
-    const uint LLKHF_INJECTED = 0x10, LLKHF_ALTDOWN = 0x20;
+    const uint LLKHF_INJECTED = 0x10, LLKHF_ALTDOWN = 0x20, KEYEVENTF_EXTENDEDKEY = 1;
     const int VK_TAB = 0x09, VK_SHIFT = 0x10, VK_CONTROL = 0x11, VK_ESCAPE = 0x1B, VK_LEFT = 0x25, VK_RIGHT = 0x27,
         VK_LCONTROL = 0xA2, VK_RCONTROL = 0xA3, VK_F4 = 0x73, VK_LMENU = 0xA4, VK_RMENU = 0xA5, VK_RWIN = 0x5C, VK_VOLUME_MUTE = 0xAD, VK_VOLUME_DOWN = 0xAE, VK_VOLUME_UP = 0xAF, VK_UNASSIGNED = 0xE8;
 
@@ -41,6 +43,7 @@ internal sealed class KeyHook : IDisposable
     uint _threadId;
     IntPtr _hook;
     bool _open; // touched only on the hook thread
+    int _spaceSwallowed; // VK_LEFT or VK_RIGHT whose key-up must also be swallowed
 
     public KeyHook()
     {
@@ -67,22 +70,36 @@ internal sealed class KeyHook : IDisposable
         if ((k.flags & LLKHF_INJECTED) != 0 && k.extra == OwnMark) return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
         bool down = (int)wParam is WM_KEYDOWN or WM_SYSKEYDOWN;
         int vk = (int)k.vkCode;
+        if (_spaceSwallowed != 0 && vk == _spaceSwallowed && !down)
+        {
+            _spaceSwallowed = 0;
+            return 1;
+        }
         if (VolumeKeys && !Suspended && vk is VK_VOLUME_MUTE or VK_VOLUME_DOWN or VK_VOLUME_UP)
         {
             if (down) _ui.BeginInvoke(() => Volume?.Invoke(vk == VK_VOLUME_UP ? 1 : vk == VK_VOLUME_DOWN ? -1 : 0));
             return 1; // Windows' own display stays away
         }
-        if (down && !Suspended && (k.flags & LLKHF_ALTDOWN) == 0)
+        bool shift = GetAsyncKeyState(VK_SHIFT) < 0;
+        bool alt = (k.flags & LLKHF_ALTDOWN) != 0;
+        bool win = GetAsyncKeyState(VK_LWIN) < 0 || GetAsyncKeyState(VK_RWIN) < 0;
+        bool ctrl = GetAsyncKeyState(VK_CONTROL) < 0;
+        if (SpaceSlide && !Suspended && !_open && down && vk is VK_LEFT or VK_RIGHT && ctrl && win && !alt && !shift)
+        {
+            _spaceSwallowed = vk;
+            Tap(); // prevents Start menu from opening if Win is released before the switch or on an edge bounce
+            SpaceStep?.Invoke(vk == VK_RIGHT ? 1 : -1);
+            return 1;
+        }
+        if (down && !Suspended && !alt)
         {
             if (vk is VK_LCONTROL or VK_RCONTROL) Control?.Invoke(TabKey.Ctrl);
-            else if (vk is VK_TAB or 'T' or 'W' or >= '1' and <= '9' && GetAsyncKeyState(VK_CONTROL) < 0) Control?.Invoke(vk switch { 'T' => TabKey.Open, 'W' => TabKey.Close, _ => TabKey.Change });
+            else if (vk is VK_TAB or 'T' or 'W' or >= '1' and <= '9' && ctrl) Control?.Invoke(vk switch { 'T' => TabKey.Open, 'W' => TabKey.Close, _ => TabKey.Change });
         }
         else if (down && !Suspended && vk == VK_F4) Control?.Invoke(TabKey.CloseAll);
-        bool shift = GetAsyncKeyState(VK_SHIFT) < 0;
         if (!_open)
         {
-            bool winOrCtrl = GetAsyncKeyState(VK_LWIN) < 0 || GetAsyncKeyState(VK_RWIN) < 0 || GetAsyncKeyState(VK_CONTROL) < 0;
-            if (AltTab && !Suspended && down && vk == VK_TAB && (k.flags & LLKHF_ALTDOWN) != 0 && !winOrCtrl)
+            if (AltTab && !Suspended && down && vk == VK_TAB && alt && !win && !ctrl)
             {
                 _open = true;
                 _ui.BeginInvoke(() => Step?.Invoke(shift));
@@ -119,6 +136,20 @@ internal sealed class KeyHook : IDisposable
     {
         keybd_event(VK_UNASSIGNED, 0, 0, OwnMark);
         keybd_event(VK_UNASSIGNED, 0, KEYEVENTF_KEYUP, OwnMark);
+    }
+
+    /// <summary>Ask Windows itself to switch virtual desktops, preserving any modifier the user still holds.</summary>
+    public static void SendDesktopSwitch(int direction)
+    {
+        byte arrow = direction > 0 ? (byte)VK_RIGHT : (byte)VK_LEFT;
+        bool pressCtrl = GetAsyncKeyState(VK_CONTROL) >= 0;
+        bool pressWin = GetAsyncKeyState(VK_LWIN) >= 0 && GetAsyncKeyState(VK_RWIN) >= 0;
+        if (pressCtrl) keybd_event((byte)VK_LCONTROL, 0, 0, OwnMark);
+        if (pressWin) keybd_event(VK_LWIN, 0, KEYEVENTF_EXTENDEDKEY, OwnMark);
+        keybd_event(arrow, 0, KEYEVENTF_EXTENDEDKEY, OwnMark);
+        keybd_event(arrow, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, OwnMark);
+        if (pressWin) keybd_event(VK_LWIN, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, OwnMark);
+        if (pressCtrl) keybd_event((byte)VK_LCONTROL, 0, KEYEVENTF_KEYUP, OwnMark);
     }
 
     public void Dispose()

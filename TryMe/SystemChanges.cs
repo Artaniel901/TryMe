@@ -12,7 +12,7 @@ internal sealed class SystemChanges
 {
     readonly Settings _settings;
     readonly ChangeJournal _journal;
-    readonly ISystemSetting[] _all = { new ThemeSetting(), new WallpaperSetting(), new CursorSetting(), new DesktopIconsSetting() };
+    readonly ISystemSetting[] _all = { new ThemeSetting(), new WallpaperSetting(), new CursorSetting(), new DesktopIconsSetting(), new TouchpadSetting() };
     readonly Func<int?> _taskbarOriginal;
     public readonly BackupStore Backups = new(Path.Combine(Settings.Dir, "backups"));
     string? _ourWallpaper;
@@ -64,6 +64,7 @@ internal sealed class SystemChanges
             ApplyWallpaper();
             ApplyCursors();
             ApplyIcons();
+            ApplyTouchpad();
         }
         catch (Exception e) { Log.Write(e); }
         finally { _applying = false; }
@@ -138,6 +139,17 @@ internal sealed class SystemChanges
         Log.Diag("desktop icons " + (wanted ? "shown" : "hidden"));
     }
 
+    void ApplyTouchpad()
+    {
+        if (!_settings.TouchpadSwipe || !TouchpadSwipe.Available)
+        {
+            Undo("touchpad", TouchpadSetting.IsDisabled);
+            return;
+        }
+        if (TouchpadSetting.IsDisabled()) return;
+        Change("touchpad", Say.It("Before changing 3-finger touchpad swipe", "Sebelum mengubah geser touchpad 3 jari"), () => TouchpadSetting.Set(0));
+    }
+
     static bool IsOurPicture(Dictionary<string, string?> now) =>
         RegValues.Text(now.GetValueOrDefault("Wallpaper")) is { } path
         && (path.StartsWith(Art.Dir, StringComparison.OrdinalIgnoreCase) || path.StartsWith(LiveDesktop.Folder, StringComparison.OrdinalIgnoreCase));
@@ -172,7 +184,13 @@ internal sealed class SystemChanges
                 if (name == "wallpaper" && !WallpaperIsHere) continue; // at the next start
                 ISystemSetting setting = _all.First(s => s.Name == name);
                 var current = setting.Read();
-                bool ours = name switch { "wallpaper" => IsOurPicture(current), "cursors" => IsOurPointer(current), _ => true };
+                bool ours = name switch
+                {
+                    "wallpaper" => IsOurPicture(current),
+                    "cursors" => IsOurPointer(current),
+                    "touchpad" => TouchpadSetting.IsDisabled(current),
+                    _ => true,
+                };
                 if (ours) _journal.Restore(name);
                 else _journal.Forget(name);
             }

@@ -28,6 +28,8 @@ public sealed class Settings
     public bool GlassExplorer { get; set; } = true;
     /// <summary>In that look, Explorer's own row with New, Sort and View shows as well.</summary>
     public bool ExplorerToolbar { get; set; }
+    /// <summary>The same round window buttons in the windows of other programs.</summary>
+    public bool RoundButtons { get; set; } = true;
     /// <summary>Taskbar state from before we changed it; null while we are not holding a change.</summary>
     public int? TaskbarPrevState { get; set; }
     public RamDisplay RamDisplay { get; set; } = RamDisplay.Percent;
@@ -62,6 +64,10 @@ public sealed class Settings
     public CornerAction CornerBottomRight { get; set; } = CornerAction.Desktop;
     /// <summary>Alt+Tab shows TryMe's app switcher (one icon per app).</summary>
     public bool AppSwitcher { get; set; } = true;
+    /// <summary>Horizontal slide animation when switching virtual desktops (Ctrl+Win+Left/Right).</summary>
+    public bool SpaceSlide { get; set; } = true;
+    /// <summary>3-finger touchpad swipe slides directly between open apps without an Alt+Tab picker.</summary>
+    public bool TouchpadSwipe { get; set; } = true;
     /// <summary>Alt+Space Spotlight, Ctrl+Alt+Up Mission Control, Ctrl+Alt+Down Launchpad.</summary>
     public bool Shortcuts { get; set; } = true;
     /// <summary>Spotlight also finds files in the user's own folders.</summary>

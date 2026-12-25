@@ -122,7 +122,9 @@ internal static class MenuReader
 
     public static void SysCommand(IntPtr hwnd, int command)
     {
-        if (IsWindow(hwnd)) PostMessage(hwnd, WM_SYSCOMMAND, (IntPtr)command, IntPtr.Zero);
+        if (!IsWindow(hwnd)) return;
+        Changing?.Invoke(hwnd, command == SC_CLOSE);
+        PostMessage(hwnd, WM_SYSCOMMAND, (IntPtr)command, IntPtr.Zero);
     }
 }
 

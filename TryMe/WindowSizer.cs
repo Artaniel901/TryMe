@@ -13,7 +13,7 @@ internal sealed class WindowSizer
     const uint MONITOR_DEFAULTTONEAREST = 2;
     static readonly TimeSpan[] Checks = { TimeSpan.FromMilliseconds(350), TimeSpan.FromMilliseconds(1500) };
     readonly Settings _settings;
-    readonly HashSet<IntPtr> _done = new();
+    readonly HashSet<IntPtr> _done = new(), _asked = new();
 
     public WindowSizer(Settings settings) => _settings = settings;
 
@@ -23,17 +23,25 @@ internal sealed class WindowSizer
         if (!_settings.WindowedApps || hwnd == IntPtr.Zero) return;
         if (_done.Count > 500) _done.RemoveWhere(w => !IsWindow(w));
         if (!_done.Add(hwnd)) return;
+        _asked.Remove(hwnd);
         bool grows = WindowFit.GrowsLater(ClassName(hwnd));
         if (!grows && IsZoomed(hwnd)) ShowWindowAsync(hwnd, SW_SHOWNOACTIVATE); // at once: nobody sees the window before TryMe has put its parts in place
         int step = 0;
         var timer = new DispatcherTimer { Interval = Checks[0] };
         timer.Tick += (_, _) =>
         {
-            bool acted = !grows && IsZoomed(hwnd) || Fit(hwnd);
+            bool acted = _asked.Remove(hwnd) || !grows && IsZoomed(hwnd) || Fit(hwnd);
             if (acted || !grows || ++step >= Checks.Length) timer.Stop();
             else timer.Interval = Checks[step] - Checks[step - 1];
         };
         timer.Start();
+    }
+
+    /// <summary>Somebody has just made this window fill the screen, so it stays like that.</summary>
+    public void Leave(IntPtr hwnd)
+    {
+        if (_asked.Count > 100) _asked.RemoveWhere(w => !IsWindow(w));
+        _asked.Add(hwnd);
     }
 
     /// <summary>True once the window was given its size (or can never be).</summary>

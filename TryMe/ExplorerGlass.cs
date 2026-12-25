@@ -87,6 +87,9 @@ internal sealed class ExplorerGlass(Action<IntPtr, ExplorerButtons, RECT?> menu)
         if (_listener is not null) PostThreadMessageW(_thread, Take, window, 0);
     }
 
+    /// <summary>Whether this window gets its look here, now or in a moment.</summary>
+    public bool Has(IntPtr window) => _listener is not null && !Unknown && !_plain.ContainsKey(window) && IsExplorer(window);
+
     /// <summary>Tabs are often opened, changed and closed with Ctrl. Every key waits for this.</summary>
     public void Soon(TabKey key)
     {
@@ -556,6 +559,7 @@ internal sealed class GlassWindow
     /// </summary>
     public static void Leaving(IntPtr window)
     {
+        Changing?.Invoke(window, true); // the round buttons of the others
         if (ClassName(window) != "CabinetWClass" || !IsDressed(window)) return;
         Closing[window] = Environment.TickCount64;
         Attribute(window, 3, 1);

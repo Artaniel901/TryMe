@@ -24,7 +24,9 @@ TryMe's own code drew the pictures on this page, with sample data: the song, the
 | Launchpad | All your apps | Ctrl+Alt+Down, the Dock, or the bottom left corner |
 | Mission Control | All open windows side by side | Ctrl+Alt+Up, or the top left corner |
 | App switcher | One icon per app | Alt+Tab |
+| Space slide & 3-finger swipe | Smooth horizontal slide directly between open apps (no Alt+Tab picker) or virtual desktops; Menu Bar and Dock stay pinned | 3-finger touchpad swipe left/right (apps), up (Mission Control), down (Desktop); Ctrl+Win+Left/Right (virtual desktops) |
 | File Explorer | Dark glass and three round window buttons | Every File Explorer window |
+| Round window buttons | Matching red, yellow and green round buttons covering native caption buttons in other apps | Top right of other app windows (games, admin and anti-cheat apps excluded) |
 | Desktop | A large clock, a light on the edge of the screen that moves with your music, and videos as wallpaper if you add some. On battery the light and the video stand still. | Always there |
 
 ![The desktop in light colours with the Today panel open: a month calendar and three notifications](docs/light.png)
@@ -57,14 +59,16 @@ These are on from the start. Each has a switch in the settings (Windows logo, **
 - A new app window that would fill the screen opens in a smaller size. Games and full screen video are left alone.
 - A full screen app goes to the Dock when you switch to another app.
 - File Explorer turns into dark glass, as long as Windows is in dark mode with transparency effects on. Its row with New, Sort and View is hidden; the three dots next to the round buttons hold those commands and **Show Toolbar**.
+- Other app windows get matching round window buttons in their top right corner (admin windows, games and anti-cheat apps are left alone).
 - Alt+Tab opens TryMe's switcher, and TryMe takes Alt+Space, Ctrl+Alt+Up and Ctrl+Alt+Down unless another app already uses them.
+- On a Windows Precision Touchpad, 3-finger swipes slide directly between open apps (left/right), open Mission Control (up) and show the desktop (down); Windows' built-in 3-finger swipe is disabled while TryMe runs and restored when you quit. Ctrl+Win+Left/Right slides between virtual desktops.
 - Resting the pointer in a corner does something: top left opens Mission Control, bottom left opens Launchpad, bottom right shows the desktop.
 
 The volume keys show TryMe's volume line in place of the one from Windows. There is no switch for that.
 
 Off until you turn them on: starting with Windows, TryMe's own wallpaper (the hills in the pictures above) and TryMe's own mouse pointers.
 
-Before TryMe changes the taskbar, the colour mode, the wallpaper or the pointers, it writes down your own values, and it puts them back when you quit. If it ever crashes, run `dist\TryMe.exe --quit`, or start TryMe again and quit it. Windows keeps a wallpaper for each virtual desktop: if yours is still missing on one of them, run `dist\TryMe.exe --quit` on that desktop. The settings also keep the latest 20 backups, with a **Restore** button.
+Before TryMe changes the taskbar, the colour mode, the wallpaper, the pointers or the 3-finger touchpad swipe, it writes down your own values, and it puts them back when you quit. If it ever crashes, run `dist\TryMe.exe --quit`, or start TryMe again and quit it. Windows keeps a wallpaper for each virtual desktop: if yours is still missing on one of them, run `dist\TryMe.exe --quit` on that desktop. The settings also keep the latest 20 backups, with a **Restore** button.
 
 With **Start with Windows** on, signing out or restarting does not count as quitting: the taskbar and the icons stay hidden, so that the old desktop does not flash up at the next sign-in. If you use a video and have one monitor, its first picture is your Windows wallpaper during that time. Quit TryMe to get everything back.
 
@@ -107,7 +111,7 @@ To remove TryMe, turn off **Start with Windows**, quit, check that your wallpape
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\build.ps1   # build only
-dotnet test TryMe.Tests -c Release                         # 398 tests
+dotnet test TryMe.Tests -c Release                         # 526 tests
 ```
 
 The app is C# and WPF without other libraries. `Starter/Start.cpp` is the small C++ program for the sign-in. The two share one picture format, so change `StartSheet.cs` and `Start.cpp` together.

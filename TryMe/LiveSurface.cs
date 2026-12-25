@@ -37,12 +37,22 @@ internal sealed unsafe class LiveSurface : IDisposable
     }
 
     /// <summary>Hand the finished picture to Windows.</summary>
-    public bool Present()
+    public bool Present(bool opaque = false)
     {
         var size = new LiveNative.SIZE { X = Width, Y = Height };
         var zero = new LiveNative.SIZE();
-        var blend = new LiveNative.BLENDFUNCTION { Alpha = 255, Format = 1 };
+        var blend = new LiveNative.BLENDFUNCTION { Alpha = 255, Format = (byte)(opaque ? 0 : 1) };
         return LiveNative.UpdateLayeredWindow(Handle, IntPtr.Zero, IntPtr.Zero, ref size, _dc, ref zero, 0, ref blend, 2);
+    }
+
+    /// <summary>Copy a rectangle of the screen straight into this surface and hand it to Windows opaque.</summary>
+    public bool CaptureScreen(int x, int y)
+    {
+        if (_dc == IntPtr.Zero) return false;
+        IntPtr screen = LiveNative.GetDC(IntPtr.Zero);
+        bool copied = screen != IntPtr.Zero && LiveNative.BitBlt(_dc, 0, 0, Width, Height, screen, x, y, LiveNative.SRCCOPY);
+        if (screen != IntPtr.Zero) _ = LiveNative.ReleaseDC(IntPtr.Zero, screen);
+        return copied && Present(opaque: true);
     }
 
     /// <summary>This picture stays as it is: Windows keeps its copy, ours can go.</summary>
@@ -98,18 +108,22 @@ internal sealed unsafe class Stage : IDisposable
         return visual;
     }
 
+    IntPtr Surface(LiveSurface surface)
+    {
+        if (_contents.TryGetValue(surface.Handle, out IntPtr content)) return content;
+        IntPtr made;
+        Check(((delegate* unmanaged<IntPtr, IntPtr, IntPtr*, int>)Slot(_device, DeviceSurfaceFromHwnd))(_device, surface.Handle, &made));
+        _contents[surface.Handle] = made;
+        return made;
+    }
+
     /// <summary>
     /// Show the part (sx, sy, sw, sh) of a surface at (x, y, w, h) of the window, in pixels.
     /// The outer half pixel of an enlarged part is left out so neighbours in the surface never bleed in.
     /// </summary>
     public void Add(LiveSurface surface, double sx, double sy, double sw, double sh, double x, double y, double w, double h)
     {
-        if (!_contents.TryGetValue(surface.Handle, out IntPtr content))
-        {
-            IntPtr made;
-            Check(((delegate* unmanaged<IntPtr, IntPtr, IntPtr*, int>)Slot(_device, DeviceSurfaceFromHwnd))(_device, surface.Handle, &made));
-            _contents[surface.Handle] = content = made;
-        }
+        IntPtr content = Surface(surface);
         // The clip belongs to an outer visual in window pixels, the enlargement to the one inside it.
         IntPtr frame = NewVisual(), picture = NewVisual();
         var clip = new Vector4((float)x, (float)y, (float)(x + w), (float)(y + h));
@@ -121,6 +135,24 @@ internal sealed unsafe class Stage : IDisposable
         Check(((delegate* unmanaged<IntPtr, IntPtr, int>)Slot(picture, VisualSetContent))(picture, content));
         Check(((delegate* unmanaged<IntPtr, IntPtr, int, IntPtr, int>)Slot(frame, VisualAdd))(frame, picture, 1, IntPtr.Zero));
         Check(((delegate* unmanaged<IntPtr, IntPtr, int, IntPtr, int>)Slot(_root, VisualAdd))(_root, frame, InFront, IntPtr.Zero));
+    }
+
+    /// <summary>Show a whole surface at (x, y) and return its visual so it can slide smoothly on the GPU.</summary>
+    public IntPtr AddMovable(LiveSurface surface, double x, double y)
+    {
+        IntPtr picture = NewVisual();
+        var matrix = Matrix3x2.CreateTranslation((float)x, (float)y);
+        Check(((delegate* unmanaged<IntPtr, Matrix3x2*, int>)Slot(picture, VisualSetMatrix))(picture, &matrix));
+        Check(((delegate* unmanaged<IntPtr, IntPtr, int>)Slot(picture, VisualSetContent))(picture, Surface(surface)));
+        Check(((delegate* unmanaged<IntPtr, IntPtr, int, IntPtr, int>)Slot(_root, VisualAdd))(_root, picture, InFront, IntPtr.Zero));
+        return picture;
+    }
+
+    /// <summary>Move a visual returned by <see cref="AddMovable"/> to (x, y) in window pixels.</summary>
+    public void Move(IntPtr visual, double x, double y)
+    {
+        var matrix = Matrix3x2.CreateTranslation((float)x, (float)y);
+        Check(((delegate* unmanaged<IntPtr, Matrix3x2*, int>)Slot(visual, VisualSetMatrix))(visual, &matrix));
     }
 
     /// <summary>Show a swap chain at (x, y) of the window in its own size.</summary>
@@ -153,6 +185,7 @@ internal sealed unsafe class Stage : IDisposable
 internal static class LiveNative
 {
     public const int WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80, WS_EX_LAYERED = 0x80000, WS_EX_NOREDIRECTIONBITMAP = 0x200000, WS_EX_NOACTIVATE = 0x8000000, WS_EX_TOPMOST = 8;
+    public const uint SRCCOPY = 0x00CC0020, WDA_NONE = 0, WDA_EXCLUDEFROMCAPTURE = 0x11;
     const int WS_POPUP = unchecked((int)0x80000000), WS_CHILD = 0x40000000;
 
     [StructLayout(LayoutKind.Sequential)] public struct SIZE { public int X, Y; }
@@ -173,6 +206,8 @@ internal static class LiveNative
     [DllImport("user32.dll")] public static extern IntPtr SendMessageTimeoutW(IntPtr h, uint msg, IntPtr w, IntPtr l, uint flags, uint timeout, out IntPtr result);
     [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);
     [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll", SetLastError = true)] public static extern bool SetWindowDisplayAffinity(IntPtr h, uint affinity);
     [DllImport("user32.dll")] public static extern bool GetLayeredWindowAttributes(IntPtr h, out uint key, out byte alpha, out uint flags);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out int process);
     [DllImport("user32.dll")] public static extern IntPtr GetDC(IntPtr h);
@@ -185,7 +220,9 @@ internal static class LiveNative
     [DllImport("gdi32.dll")] public static extern IntPtr SelectObject(IntPtr dc, IntPtr o);
     [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr o);
     [DllImport("gdi32.dll")] public static extern bool DeleteDC(IntPtr dc);
+    [DllImport("gdi32.dll")] public static extern bool BitBlt(IntPtr dst, int x, int y, int w, int h, IntPtr src, int sx, int sy, uint rop);
     [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr h, int attribute, ref int value, int size);
+    [DllImport("dwmapi.dll")] public static extern int DwmFlush();
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr CreateWaitableTimerExW(IntPtr security, string? name, uint flags, uint access);
     [DllImport("kernel32.dll")] public static extern bool SetWaitableTimer(IntPtr timer, in long due, int period, IntPtr routine, IntPtr arg, bool resume);
     [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);

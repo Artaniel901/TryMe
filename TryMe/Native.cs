@@ -36,7 +36,7 @@ internal static class Native
     public const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
     public const int DWMWA_CLOAKED = 14;
     public const uint MONITOR_DEFAULTTONEAREST = 2, MONITOR_DEFAULTTOPRIMARY = 1;
-    public const uint SPI_GETDESKWALLPAPER = 0x73, SPI_SETDESKWALLPAPER = 0x14, SPI_SETWORKAREA = 0x2F;
+    public const uint SPI_GETDESKWALLPAPER = 0x73, SPI_SETDESKWALLPAPER = 0x14, SPI_SETWORKAREA = 0x2F, SPI_SETHIGHCONTRAST = 0x43;
     public const int NIM_ADD = 0, NIM_DELETE = 2, NIF_MESSAGE = 1, NIF_ICON = 2, NIF_TIP = 4;
     public const byte VK_MENU = 0x12, VK_LWIN = 0x5B;
     public const uint KEYEVENTF_KEYUP = 2;
@@ -285,11 +285,18 @@ internal static class Native
     public static void AddExStyle(IntPtr hwnd, long flags) =>
         SetWindowLongPtr(hwnd, GWL_EXSTYLE, GetWindowLongPtr(hwnd, GWL_EXSTYLE) | flags);
 
+    /// <summary>Told before TryMe itself changes a window of another program, or (true) closes it.</summary>
+    public static Action<IntPtr, bool>? Changing;
+
     /// <summary>Bring a window to the front; restores it first when minimized.</summary>
     public static void FocusWindow(IntPtr hwnd)
     {
         if (!IsWindow(hwnd)) return;
-        if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE);
+        if (IsIconic(hwnd))
+        {
+            Changing?.Invoke(hwnd, false);
+            ShowWindow(hwnd, SW_RESTORE);
+        }
         if (SetForegroundWindow(hwnd) && GetForegroundWindow() == hwnd) return;
         // Windows refuses SetForegroundWindow unless we own the last input; a synthetic Alt tap lifts that.
         keybd_event(VK_MENU, 0, 0, UIntPtr.Zero);

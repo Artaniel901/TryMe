@@ -34,6 +34,9 @@ public partial class App : Application
     MissionControl? _mission;
     LiveDesktop? _desktop;
     ExplorerGlass? _explorer;
+    AppButtons? _buttons;
+    SpaceSlide? _spaces;
+    TouchpadSwipe? _touchpad;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -160,15 +163,23 @@ public partial class App : Application
         _bar.ColorsChanged += _system.Apply;
         _bar.ShellRestarted += _system.Apply;
         _explorer = new ExplorerGlass(new ExplorerMenu(_settings).Open);
+        _buttons = new AppButtons(_explorer.Has);
+        Native.Changing = _buttons.Changing;
+        _buttons.Filled += window => Dispatcher.BeginInvoke(() => _sizer.Leave(window));
         ApplyExplorer();
         _settings.Changed += ApplyExplorer;
         _tracker.WindowCreated += _explorer.OnCreated;
+        _tracker.WindowCreated += _buttons.OnCreated;
         _bar.ShellRestarted += _explorer.Renew;
-        _bar.ColorsChanged += () => { ApplyExplorer(); _explorer.Renew(); };
+        _bar.ColorsChanged += () => { ApplyExplorer(); _explorer.Renew(); _buttons.Renew(); };
+        _bar.EnvironmentChanged += _buttons.Rescaled;
         _bar.OpenSpotlight = ToggleSpotlight;
         _dock.OpenLaunchpad = ToggleLaunchpad;
         _switcher = new AppSwitcher(_tracker);
-        _keys = new KeyHook { VolumeKeys = _panels.Audio.Available, Control = _explorer.Soon };
+        _spaces = new SpaceSlide(_bar.Handle, _dock.Handles);
+        _touchpad = new TouchpadSwipe();
+        _touchpad.Swiped += OnTouchpadSwipe;
+        _keys = new KeyHook { VolumeKeys = _panels.Audio.Available, Control = _explorer.Soon, SpaceStep = _spaces.Step };
         _keys.Step += back => _switcher.Step(back);
         _keys.Commit += () => _switcher.Commit();
         _keys.Cancel += () => _switcher.Cancel();
@@ -244,19 +255,30 @@ public partial class App : Application
     /// <summary>Everything as the user had it without TryMe.</summary>
     void GiveBack()
     {
+        _spaces?.Stop();
+        _buttons?.Stop();
         _explorer?.Stop();
         _desktop?.LetGo(); // before the icons come back
         _system.RestoreAll();
         RestoreTaskbar();
     }
 
-    void ApplyExplorer() => _explorer?.Set(_settings.GlassExplorer, _settings.ExplorerToolbar);
+    /// <summary>The look of the windows: File Explorer in glass, and the round buttons of the others.</summary>
+    void ApplyExplorer()
+    {
+        _explorer?.Set(_settings.GlassExplorer, _settings.ExplorerToolbar);
+        _buttons?.Set(_settings.RoundButtons, _settings.GlassExplorer);
+    }
 
     void ApplyFeatures()
     {
+        bool spaceSlide = _settings.SpaceSlide && _settings.Motion && Ui.Moves && !_fullscreen;
+        if (_spaces is not null) _spaces.Enabled = spaceSlide;
+        _touchpad?.Set(_settings.TouchpadSwipe && !_fullscreen);
         if (_keys is not null)
         {
             _keys.AltTab = _settings.AppSwitcher;
+            _keys.SpaceSlide = spaceSlide;
             _keys.Suspended = _fullscreen;
         }
         _hotkeys?.Set(_settings.Shortcuts);
@@ -267,6 +289,52 @@ public partial class App : Application
             if (corners) _corners.Start();
             else _corners.Stop();
         }
+    }
+
+    void OnTouchpadSwipe(SwipeKind kind)
+    {
+        if (_fullscreen || !_settings.TouchpadSwipe) return;
+        Log.Diag("touchpad 3-finger swipe: " + kind);
+        if (kind is SwipeKind.Next or SwipeKind.Prev)
+        {
+            CloseOverlays();
+            PopupWindow.CloseAll(false);
+            List<IntPtr> windows = VisibleAppWindows();
+            IntPtr active = ActiveStripWindow(windows);
+            bool animate = _settings.SpaceSlide && _settings.Motion && Ui.Moves;
+            _spaces?.SlideApp(kind == SwipeKind.Next ? 1 : -1, windows, active, animate);
+        }
+        else if (kind == SwipeKind.Up)
+        {
+            if (_mission is null) ToggleMissionControl();
+        }
+        else if (kind == SwipeKind.Down)
+        {
+            if (_mission is not null) _mission.Dismiss();
+            else { CloseOverlays(); PressWinKey(0x44); } // Win+D Show Desktop
+        }
+    }
+
+    List<IntPtr> VisibleAppWindows()
+    {
+        var list = new List<IntPtr>();
+        foreach (RunningApp app in _tracker.Apps)
+            foreach (IntPtr w in app.Windows)
+                if (IsWindow(w) && IsWindowVisible(w) && !IsIconic(w))
+                    list.Add(w);
+        return list;
+    }
+
+    static IntPtr ActiveStripWindow(IReadOnlyList<IntPtr> windows)
+    {
+        IntPtr fg = GetForegroundWindow();
+        if (windows.Contains(fg)) return fg;
+        if (fg != IntPtr.Zero)
+        {
+            IntPtr owner = GetWindow(fg, GW_OWNER);
+            if (owner != IntPtr.Zero && windows.Contains(owner)) return owner;
+        }
+        return IntPtr.Zero;
     }
 
     // ---- overlays ----------------------------------------------------------
@@ -357,10 +425,16 @@ public partial class App : Application
         {
             CloseOverlays();
             _keys?.Dispose();
+            _touchpad?.Dispose();
+            _spaces?.Dispose();
             _hotkeys?.Dispose();
             _corners.Stop();
             _desktop?.Dispose();
-            if (_ended) _explorer?.Stop();
+            if (_ended)
+            {
+                _buttons?.Stop();
+                _explorer?.Stop();
+            }
             else GiveBack();
             _panels.Dispose();
             _bar.Cleanup();
@@ -472,7 +546,14 @@ public partial class App : Application
         else if (_fullWindow != IntPtr.Zero && front != _fullWindow) TuckAwayFullscreen(front);
         if (full == _fullscreen) return;
         _fullscreen = full;
-        if (_keys is not null) _keys.Suspended = full; // a game keeps Windows' own Alt+Tab and volume keys
+        bool spaceSlide = _settings.SpaceSlide && _settings.Motion && Ui.Moves && !full;
+        if (_spaces is not null) _spaces.Enabled = spaceSlide;
+        _touchpad?.Set(_settings.TouchpadSwipe && !full);
+        if (_keys is not null)
+        {
+            _keys.Suspended = full; // a game keeps Windows' own Alt+Tab and volume keys
+            _keys.SpaceSlide = spaceSlide;
+        }
         _bar.SetHidden(full);
         _dock.SetHidden(full);
         if (_desktop is not null) _desktop.FullScreen = full;

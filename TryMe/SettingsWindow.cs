@@ -98,6 +98,9 @@ internal sealed class SettingsWindow : Window
 
         Heading(Say.It("Mac features", "Fitur Mac"));
         Check(Say.It("Alt+Tab opens TryMe's app switcher", "Alt+Tab memakai pengalih aplikasi TryMe"), settings.AppSwitcher, v => settings.AppSwitcher = v);
+        Check(Say.It("Slide when switching virtual desktops (Ctrl+Win+Left/Right)", "Geser layar saat pindah desktop virtual (Ctrl+Win+Kiri/Kanan)"), settings.SpaceSlide, v => settings.SpaceSlide = v);
+        Check(Say.It("3-finger touchpad swipe switches apps directly", "Geser 3 jari di touchpad langsung pindah aplikasi"), settings.TouchpadSwipe, v => settings.TouchpadSwipe = v,
+            Say.It("Your Windows 3-finger gesture comes back when you quit TryMe", "Gesture 3 jari Windows kembali saat TryMe ditutup"));
         Check(Say.It("Keyboard shortcuts", "Pintasan keyboard"), settings.Shortcuts, v => settings.Shortcuts = v);
         Shortcut("Spotlight", Hotkeys.Id.Spotlight);
         Shortcut("Mission Control", Hotkeys.Id.MissionControl);
@@ -122,6 +125,7 @@ internal sealed class SettingsWindow : Window
         Check(Say.It("Use TryMe's pointers", "Pakai kursor TryMe"), settings.MacCursors, v => settings.MacCursors = v,
             Say.It("Your own pointers come back when you quit TryMe", "Kursor Anda kembali saat TryMe ditutup"));
         Check(Say.It("Use TryMe's look in File Explorer", "Pakai tampilan TryMe di File Explorer"), settings.GlassExplorer, v => settings.GlassExplorer = v);
+        Check(Say.It("Use round window buttons in other apps", "Pakai tombol jendela bulat di aplikasi lain"), settings.RoundButtons, v => settings.RoundButtons = v);
 
         Heading(Say.It("Backups", "Cadangan"), Say.It("TryMe makes one before it changes a Windows setting and keeps the latest 20",
             "TryMe membuatnya sebelum mengubah pengaturan Windows dan menyimpan 20 yang terbaru"));
