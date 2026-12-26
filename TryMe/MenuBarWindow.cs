@@ -266,8 +266,10 @@ internal sealed class MenuBarWindow : Window
     void Reposition()
     {
         if (_appBar is null || _hidden) return;
-        int thickness = (int)Math.Round(BarHeight * Scale);
+        double scale = Scale;
+        int thickness = (int)Math.Round(BarHeight * scale);
         RECT rc = _place = _appBar.Reserve(thickness);
+        Height = thickness / scale;
         SetWindowPos(_hwnd, HWND_TOPMOST, rc.Left, rc.Top, rc.Width, thickness, SWP_NOACTIVATE);
         _backdrop.Place(rc.Left, rc.Top, rc.Width, thickness);
         _backdrop.Shape(0, 0, rc.Width, thickness, 0);

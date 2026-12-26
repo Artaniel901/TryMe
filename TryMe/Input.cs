@@ -20,12 +20,14 @@ internal enum TabKey { Ctrl, Open, Change, Close, CloseAll }
 /// </summary>
 internal sealed class KeyHook : IDisposable
 {
-    public volatile bool AltTab, VolumeKeys, SpaceSlide, Suspended;
+    public volatile bool AltTab, VolumeKeys, SpaceSlide, QuickLook, QuickLookOpen, Suspended;
     /// <summary>Raised on the UI thread: 1 louder, -1 softer, 0 sound on or off.</summary>
     public event Action<int>? Volume;
     /// <summary>Raised on the UI thread: a step (true = backwards), then Commit or Cancel.</summary>
     public event Action<bool>? Step;
     public event Action? Commit, Cancel;
+    /// <summary>Raised on the UI thread when Space is pressed on a File Explorer list item (or to close Quick Look).</summary>
+    public event Action<IntPtr>? QuickLookToggle;
     /// <summary>Called on the hook's own thread, where every key waits for it.</summary>
     public Action<TabKey>? Control;
     /// <summary>Called on the hook's own thread: -1 left, +1 right on Ctrl+Win+Arrow.</summary>
@@ -33,7 +35,7 @@ internal sealed class KeyHook : IDisposable
 
     const int WH_KEYBOARD_LL = 13, WM_KEYDOWN = 0x100, WM_SYSKEYDOWN = 0x104, WM_QUIT = 0x12;
     const uint LLKHF_INJECTED = 0x10, LLKHF_ALTDOWN = 0x20, KEYEVENTF_EXTENDEDKEY = 1;
-    const int VK_TAB = 0x09, VK_SHIFT = 0x10, VK_CONTROL = 0x11, VK_ESCAPE = 0x1B, VK_LEFT = 0x25, VK_RIGHT = 0x27,
+    const int VK_TAB = 0x09, VK_SHIFT = 0x10, VK_CONTROL = 0x11, VK_ESCAPE = 0x1B, VK_SPACE = 0x20, VK_LEFT = 0x25, VK_RIGHT = 0x27,
         VK_LCONTROL = 0xA2, VK_RCONTROL = 0xA3, VK_F4 = 0x73, VK_LMENU = 0xA4, VK_RMENU = 0xA5, VK_RWIN = 0x5C, VK_VOLUME_MUTE = 0xAD, VK_VOLUME_DOWN = 0xAE, VK_VOLUME_UP = 0xAF, VK_UNASSIGNED = 0xE8;
 
     static readonly UIntPtr OwnMark = new(0x4D424152); // "MBAR" in dwExtraInfo
@@ -90,6 +92,20 @@ internal sealed class KeyHook : IDisposable
             Tap(); // prevents Start menu from opening if Win is released before the switch or on an edge bounce
             SpaceStep?.Invoke(vk == VK_RIGHT ? 1 : -1);
             return 1;
+        }
+        if (QuickLook && !Suspended && !_open && down && vk == VK_SPACE && !ctrl && !win && !alt && !shift)
+        {
+            if (QuickLookOpen)
+            {
+                _ui.BeginInvoke(() => QuickLookToggle?.Invoke(IntPtr.Zero));
+                return 1;
+            }
+            IntPtr fg = GetForegroundWindow();
+            if (fg != IntPtr.Zero && ClassName(fg) is "CabinetWClass" or "ExploreWClass" && InExplorerList(fg))
+            {
+                _ui.BeginInvoke(() => QuickLookToggle?.Invoke(fg));
+                return 1;
+            }
         }
         if (down && !Suspended && !alt)
         {
@@ -152,12 +168,25 @@ internal sealed class KeyHook : IDisposable
         if (pressCtrl) keybd_event((byte)VK_LCONTROL, 0, KEYEVENTF_KEYUP, OwnMark);
     }
 
+    static bool InExplorerList(IntPtr explorer)
+    {
+        uint tid = GetWindowThreadProcessId(explorer, out _);
+        var info = new GUITHREADINFO { Size = Marshal.SizeOf<GUITHREADINFO>() };
+        if (!GetGUIThreadInfo(tid, ref info) || info.Focus == IntPtr.Zero) return false;
+        return ClassName(info.Focus) is "DirectUIHWND" or "SysListView32";
+    }
+
     public void Dispose()
     {
         if (_threadId != 0) PostThreadMessage(_threadId, WM_QUIT, IntPtr.Zero, IntPtr.Zero);
     }
 
     delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct GUITHREADINFO { public int Size, Flags; public IntPtr Active, Focus, Capture, MenuOwner, MoveSize, Caret; public RECT CaretRect; }
+
+    [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint threadId, ref GUITHREADINFO info);
 
     [StructLayout(LayoutKind.Sequential)]
     struct KBDLLHOOKSTRUCT { public uint vkCode, scanCode, flags, time; public UIntPtr extra; }
@@ -309,7 +338,7 @@ internal sealed class SwitcherPanel(IReadOnlyList<RunningApp> apps) : GlassPanel
 /// <summary>System-wide shortcuts registered with Windows; ones another app already owns are reported, not taken.</summary>
 internal sealed class Hotkeys : IDisposable
 {
-    public enum Id { Spotlight = 1, MissionControl = 2, Launchpad = 3 }
+    public enum Id { Spotlight = 1, MissionControl = 2, Launchpad = 3, Screenshot = 4 }
     public event Action<Id>? Pressed;
     readonly List<Id> _taken = new();
     /// <summary>The shortcuts another app already owns, as they are written in the language of now.</summary>
@@ -318,11 +347,12 @@ internal sealed class Hotkeys : IDisposable
     {
         Id.Spotlight => Say.It("Alt+Space", "Alt+Spasi"),
         Id.MissionControl => Say.It("Ctrl+Alt+Up", "Ctrl+Alt+Atas"),
-        _ => Say.It("Ctrl+Alt+Down", "Ctrl+Alt+Bawah"),
+        Id.Launchpad => Say.It("Ctrl+Alt+Down", "Ctrl+Alt+Bawah"),
+        _ => "Ctrl+Shift+4",
     };
 
     const int WM_HOTKEY = 0x312;
-    const uint MOD_ALT = 1, MOD_CONTROL = 2, MOD_NOREPEAT = 0x4000, VK_SPACE = 0x20, VK_UP = 0x26, VK_DOWN = 0x28;
+    const uint MOD_ALT = 1, MOD_CONTROL = 2, MOD_SHIFT = 4, MOD_NOREPEAT = 0x4000, VK_SPACE = 0x20, VK_UP = 0x26, VK_DOWN = 0x28, VK_4 = 0x34;
     readonly HwndSource _window;
     bool _registered;
 
@@ -346,6 +376,7 @@ internal sealed class Hotkeys : IDisposable
                      (Id.Spotlight, MOD_ALT, VK_SPACE),
                      (Id.MissionControl, MOD_CONTROL | MOD_ALT, VK_UP),
                      (Id.Launchpad, MOD_CONTROL | MOD_ALT, VK_DOWN),
+                     (Id.Screenshot, MOD_CONTROL | MOD_SHIFT, VK_4),
                  })
         {
             if (!on) UnregisterHotKey(_window.Handle, (int)id);

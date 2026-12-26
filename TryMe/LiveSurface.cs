@@ -55,6 +55,13 @@ internal sealed unsafe class LiveSurface : IDisposable
         return copied && Present(opaque: true);
     }
 
+    /// <summary>Copy a single window into this surface (via PrintWindow) and hand it to Windows opaque.</summary>
+    public bool CaptureWindow(IntPtr window)
+    {
+        if (_dc == IntPtr.Zero || window == IntPtr.Zero) return false;
+        return LiveNative.PrintWindow(window, _dc, 2 /* PW_RENDERFULLCONTENT */) && Present(opaque: true);
+    }
+
     /// <summary>This picture stays as it is: Windows keeps its copy, ours can go.</summary>
     public void Finish()
     {
@@ -137,12 +144,13 @@ internal sealed unsafe class Stage : IDisposable
         Check(((delegate* unmanaged<IntPtr, IntPtr, int, IntPtr, int>)Slot(_root, VisualAdd))(_root, frame, InFront, IntPtr.Zero));
     }
 
-    /// <summary>Show a whole surface at (x, y) and return its visual so it can slide smoothly on the GPU.</summary>
+    /// <summary>Show a whole surface at (x, y) and return its visual so it can slide or scale smoothly on the GPU.</summary>
     public IntPtr AddMovable(LiveSurface surface, double x, double y)
     {
         IntPtr picture = NewVisual();
         var matrix = Matrix3x2.CreateTranslation((float)x, (float)y);
         Check(((delegate* unmanaged<IntPtr, Matrix3x2*, int>)Slot(picture, VisualSetMatrix))(picture, &matrix));
+        Check(((delegate* unmanaged<IntPtr, int, int>)Slot(picture, VisualSetInterpolation))(picture, 1)); // linear
         Check(((delegate* unmanaged<IntPtr, IntPtr, int>)Slot(picture, VisualSetContent))(picture, Surface(surface)));
         Check(((delegate* unmanaged<IntPtr, IntPtr, int, IntPtr, int>)Slot(_root, VisualAdd))(_root, picture, InFront, IntPtr.Zero));
         return picture;
@@ -152,6 +160,13 @@ internal sealed unsafe class Stage : IDisposable
     public void Move(IntPtr visual, double x, double y)
     {
         var matrix = Matrix3x2.CreateTranslation((float)x, (float)y);
+        Check(((delegate* unmanaged<IntPtr, Matrix3x2*, int>)Slot(visual, VisualSetMatrix))(visual, &matrix));
+    }
+
+    /// <summary>Place and scale a visual returned by <see cref="AddMovable"/> in window pixels.</summary>
+    public void Transform(IntPtr visual, double x, double y, double sx, double sy)
+    {
+        var matrix = new Matrix3x2((float)sx, 0, 0, (float)sy, (float)x, (float)y);
         Check(((delegate* unmanaged<IntPtr, Matrix3x2*, int>)Slot(visual, VisualSetMatrix))(visual, &matrix));
     }
 
@@ -207,6 +222,7 @@ internal static class LiveNative
     [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);
     [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
     [DllImport("user32.dll", SetLastError = true)] public static extern bool SetWindowDisplayAffinity(IntPtr h, uint affinity);
     [DllImport("user32.dll")] public static extern bool GetLayeredWindowAttributes(IntPtr h, out uint key, out byte alpha, out uint flags);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out int process);

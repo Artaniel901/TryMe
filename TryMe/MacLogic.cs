@@ -278,6 +278,9 @@ public sealed class CornerTracker
     double _held;
     bool _fired;
 
+    /// <summary>Forget any partial dwell (e.g. while the Secure Desktop hides the real cursor).</summary>
+    public void Reset() => (_at, _held, _fired) = (Corner.None, 0, false);
+
     /// <summary>One sample of the cursor. Returns the corner that fires now, or None.</summary>
     public Corner Sample(double x, double y, Area screen, double dt)
     {

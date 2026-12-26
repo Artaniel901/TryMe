@@ -145,7 +145,7 @@ public class ExplorerCornerTests
     [Fact]
     public void Each_button_has_its_ring_at_the_very_edge()
     {
-        // as in the reference picture, measured where the ring is
+        // as in the picture the user sent, measured where the ring is
         CornerLook look = Look();
         uint[] all = ExplorerCorner.Draw(look);
         (int, int, int)[] wanted = [(243, 53, 57), (237, 180, 2), (8, 179, 50)];
@@ -204,7 +204,7 @@ public class ExplorerCornerTests
     }
 }
 
-/// <summary>Where the rows of an Explorer window go, measured at 150 % on the reference pictures.</summary>
+/// <summary>Where the rows of an Explorer window go, measured at 150 % on the approved photos.</summary>
 public class ExplorerPlanTests
 {
     [Fact]
@@ -313,6 +313,16 @@ public class ExplorerPlanTests
         Assert.Equal(page, plan.PageTop);
         Assert.Equal((int)Math.Round(134 * scale), ExplorerPlan.RowsHeight(scale));
     }
+
+    [Theory]
+    [InlineData(1.0, 134, true)]
+    [InlineData(1.25, 167, true)]
+    [InlineData(1.25, 169, true)]
+    [InlineData(1.5, 204, true)]
+    [InlineData(1.25, 120, false)]
+    [InlineData(1.5, 250, false)]
+    public void Rows_height_tolerates_minor_dpi_rounding(double scale, int actual, bool expected) =>
+        Assert.Equal(expected, ExplorerPlan.MatchesRowsHeight(actual, scale));
 
     // ---- the menu behind the three dots ----
 

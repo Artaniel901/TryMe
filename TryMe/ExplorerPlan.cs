@@ -21,18 +21,22 @@ internal readonly record struct ExplorerPlan(int Gap, int CutFrom, int CutTo, in
 
     static int Px(double units, double scale) => (int)Math.Round(units * scale);
 
-    /// <summary>How high the window with all three rows is. With any other height this is not the Explorer we know.</summary>
+    /// <summary>How high the window with all three rows is. With a vastly different height this is not the Explorer we know.</summary>
     public static int RowsHeight(double scale) => Px(Tabs + Address + Commands, scale);
+
+    /// <summary>Allows minor DPI or Windows 11 XAML rounding differences (±1–8 px) in Explorer's header height.</summary>
+    public static bool MatchesRowsHeight(int actual, double scale) =>
+        actual > 0 && Math.Abs(actual - RowsHeight(scale)) <= Math.Max(4, Px(8, scale));
 
     /// <summary>The rows beside the left column, and the page right below them.</summary>
     /// <param name="tabs">The row with the tabs shows: there is more than one.</param>
     /// <param name="toolbar">The user wants the row New, Sort, View.</param>
     /// <param name="column">Where the files begin, right of the left column.</param>
     /// <param name="hidden">So many pixels at the top of a window in the whole screen lie outside its place; there the rows begin without a gap.</param>
-    public static ExplorerPlan Folded(double scale, bool tabs, bool toolbar, int column, int? hidden = null)
+    public static ExplorerPlan Folded(double scale, bool tabs, bool toolbar, int column, int? hidden = null, int? rowsHeight = null)
     {
         int gap = hidden ?? Px(Above, scale), row = Px(Address, scale), above = Px(Tabs, scale);
-        int from = tabs ? 0 : above, to = toolbar ? RowsHeight(scale) : above + row;
+        int from = tabs ? 0 : above, to = toolbar ? (rowsHeight ?? RowsHeight(scale)) : above + row;
         int left = Math.Max(column, Px(Narrowest, scale)), page = gap + to - from, band = gap + (tabs ? above : 0);
         return new ExplorerPlan(gap, from, to, left, gap - from, page, left, page, Buttons(scale, tabs, gap), band, band + row, true);
     }

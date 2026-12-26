@@ -61,6 +61,8 @@ internal sealed class DockWindow : Window
     readonly Action _openSettings;
     /// <summary>Opens Launchpad; set by the app.</summary>
     public Action? OpenLaunchpad;
+    /// <summary>Restores a minimized window with a smooth scale animation from its Dock icon; return true if handled.</summary>
+    public Func<IntPtr, Box, bool>? OnRestore;
     readonly Backdrop _backdrop;
     readonly GlassLine _line = new();
     readonly DockVisual _visual;
@@ -674,7 +676,7 @@ internal sealed class DockWindow : Window
         _watchTick = now;
         if (_hidden || _looping || _hwnd == IntPtr.Zero) return;
         if (_press.Stale(LeftButtonDown(), dt)) CancelPress();
-        GetCursorPos(out POINT p);
+        if (!GetCursorPos(out POINT p)) return;
         GetWindowRect(_hwnd, out RECT r);
         // Only the strip where the resting icons sit; the clear area above them is other apps' space.
         if (p.X >= r.Left && p.X < r.Right && p.Y >= r.Bottom - (_plateH + Gap) * _scale && p.Y < r.Bottom) StartLoop();
@@ -704,15 +706,15 @@ internal sealed class DockWindow : Window
         if (_press.Stale(LeftButtonDown(), dt)) CancelPress();
         if (_menuOpen) return; // the Dock holds still under its own menu
 
-        GetCursorPos(out POINT p);
+        bool hasCursor = GetCursorPos(out POINT p);
         double cx = (p.X - _leftPx) / _scale, cy = (p.Y - _topPx) / _scale, u = cx - _x0;
         bool autoHide = _settings.DockAutoHide;
         double bottom = PlateBottom;
         // The zone reaches as high as the icons currently are: it grows as they grow and never flickers at the edge.
         double zoneTop = Math.Min(bottom - _plateH, bottom - _botPad - _t * (1 + _gain * _a)) - 2;
         bool across = u >= 0 && u <= _w, below = cy <= _winH + 1;
-        bool inside = _dragging || (across && below && cy >= zoneTop && _slideTarget == 0);
-        bool sensor = autoHide && across && below && cy >= _winH - 3;
+        bool inside = _dragging || (hasCursor && across && below && cy >= zoneTop && _slideTarget == 0);
+        bool sensor = hasCursor && autoHide && across && below && cy >= _winH - 3;
         if (inside) _cursorU = Math.Clamp(u, 0, _w);
 
         if (!autoHide) _slideTarget = 0;
@@ -846,6 +848,21 @@ internal sealed class DockWindow : Window
 
     // ---- actions ----------------------------------------------------------
 
+    /// <summary>Screen pixel rectangle of the Dock icon representing <paramref name="window"/>, or null if not shown.</summary>
+    public Box? IconPixelBox(IntPtr window)
+    {
+        if (_hwnd == IntPtr.Zero || _hidden) return null;
+        for (int i = 0; i < _items.Count; i++)
+        {
+            if (!_items[i].Windows.Contains(window)) continue;
+            Rect r = IconRect(i);
+            int l = _leftPx + (int)Math.Round(r.X * _scale);
+            int t = _topPx + (int)Math.Round(r.Y * _scale);
+            return new Box(l, t, l + Math.Max(16, (int)Math.Round(r.Width * _scale)), t + Math.Max(16, (int)Math.Round(r.Height * _scale)));
+        }
+        return null;
+    }
+
     /// <summary>Click on an icon: open the app, or bring its window forward.</summary>
     internal void Activate(DockItem item)
     {
@@ -872,7 +889,12 @@ internal sealed class DockWindow : Window
         }
         List<IntPtr> windows = item.Windows.Where(w => IsWindow(w)).ToList();
         if (windows.Count == 0) Launch(item);
-        else if (windows.Count == 1) FocusWindow(windows[0]);
+        else if (windows.Count == 1)
+        {
+            IntPtr w = windows[0];
+            if (IsIconic(w) && IconPixelBox(w) is { } icon && OnRestore?.Invoke(w, icon) == true) return;
+            FocusWindow(w);
+        }
         else OpenMenu(ScreenRectDip(item), WindowChoices(windows));
     }
 

@@ -15,32 +15,57 @@ internal static class Art
     // ---- desktop picture ----------------------------------------------------
 
     /// <summary>Layered soft dunes under a dusk sky, at the screen's pixel size; a darker set for dark mode.</summary>
-    public static string Wallpaper(int width, int height, bool dark)
+    public static string Wallpaper(int width, int height, bool dark) => ThemeWallpaper(dark ? "dusk" : "dawn", width, height);
+
+    /// <summary>Small preview thumbnail for one of the built-in procedural themes in ThemesPanel.</summary>
+    public static string ThemeThumb(string id) => RenderTheme(id, 480, 270, Path.Combine(Dir, $"theme-{id}-thumb.png"));
+
+    /// <summary>Full-resolution procedural wallpaper for a built-in theme (dusk, fjord, dawn).</summary>
+    public static string ThemeWallpaper(string id, int width, int height)
     {
         width = Math.Clamp(width, 640, 7680);
         height = Math.Clamp(height, 480, 4320);
-        string path = Path.Combine(Dir, $"wallpaper-{(dark ? "dark" : "light")}-{width}x{height}.png");
+        return RenderTheme(id, width, height, Path.Combine(Dir, $"theme-{id}-{width}x{height}.png"));
+    }
+
+    static string RenderTheme(string id, int width, int height, string path)
+    {
         if (File.Exists(path)) return path;
         Directory.CreateDirectory(Dir);
 
-        Color[] sky = dark
-            ? new[] { Rgb(0x0E, 0x14, 0x2E), Rgb(0x24, 0x22, 0x55), Rgb(0x4A, 0x2F, 0x6B) }
-            : new[] { Rgb(0x3A, 0x6F, 0xD8), Rgb(0x8A, 0x8C, 0xE8), Rgb(0xF4, 0xB3, 0xA0) };
-        Color[][] dunes = dark
-            ? new[]
-            {
-                new[] { Rgb(0x5B, 0x3B, 0x8C), Rgb(0x30, 0x2A, 0x6A) },
-                new[] { Rgb(0x2E, 0x4C, 0x8E), Rgb(0x1A, 0x27, 0x55) },
-                new[] { Rgb(0x1B, 0x5E, 0x78), Rgb(0x0F, 0x2B, 0x45) },
-                new[] { Rgb(0x10, 0x1C, 0x3A), Rgb(0x08, 0x0D, 0x1E) },
-            }
-            : new[]
-            {
-                new[] { Rgb(0xF6, 0x9F, 0x8C), Rgb(0xE0, 0x7A, 0x9E) },
-                new[] { Rgb(0xC2, 0x6F, 0xC9), Rgb(0x7E, 0x5B, 0xD6) },
-                new[] { Rgb(0x55, 0x6C, 0xE0), Rgb(0x2F, 0x4D, 0xB8) },
-                new[] { Rgb(0x23, 0x36, 0x8C), Rgb(0x15, 0x1F, 0x5C) },
-            };
+        (Color[] sky, Color glowRgb, byte glowAlpha, Point glowPos, Color[][] dunes, double phaseShift) = id switch
+        {
+            "fjord" => (
+                new[] { Rgb(0x04, 0x10, 0x1C), Rgb(0x0B, 0x26, 0x38), Rgb(0x16, 0x45, 0x56) },
+                Rgb(0x70, 0xF0, 0xEC), (byte)0x5C, new Point(0.36, 0.34),
+                new[]
+                {
+                    new[] { Rgb(0x18, 0x5C, 0x6E), Rgb(0x0E, 0x38, 0x49) },
+                    new[] { Rgb(0x12, 0x44, 0x58), Rgb(0x0A, 0x28, 0x3B) },
+                    new[] { Rgb(0x0C, 0x30, 0x44), Rgb(0x06, 0x1A, 0x29) },
+                    new[] { Rgb(0x06, 0x1A, 0x28), Rgb(0x03, 0x0C, 0x14) },
+                }, 0.8),
+            "dawn" => (
+                new[] { Rgb(0x4E, 0x82, 0xE0), Rgb(0xA6, 0xB8, 0xF0), Rgb(0xF5, 0xD2, 0xC4) },
+                Rgb(0xFF, 0xE6, 0xCE), (byte)0x98, new Point(0.66, 0.56),
+                new[]
+                {
+                    new[] { Rgb(0xE8, 0xAC, 0xA8), Rgb(0xC6, 0x8B, 0xB8) },
+                    new[] { Rgb(0x9C, 0x8D, 0xD6), Rgb(0x6D, 0x72, 0xC8) },
+                    new[] { Rgb(0x4D, 0x6E, 0xC4), Rgb(0x32, 0x4E, 0xA2) },
+                    new[] { Rgb(0x24, 0x3A, 0x7E), Rgb(0x16, 0x24, 0x54) },
+                }, 2.0),
+            _ => (
+                new[] { Rgb(0x0E, 0x14, 0x2E), Rgb(0x24, 0x22, 0x55), Rgb(0x4A, 0x2F, 0x6B) },
+                Rgb(0xFF, 0xD9, 0xB8), (byte)0x55, new Point(0.68, 0.62),
+                new[]
+                {
+                    new[] { Rgb(0x5B, 0x3B, 0x8C), Rgb(0x30, 0x2A, 0x6A) },
+                    new[] { Rgb(0x2E, 0x4C, 0x8E), Rgb(0x1A, 0x27, 0x55) },
+                    new[] { Rgb(0x1B, 0x5E, 0x78), Rgb(0x0F, 0x2B, 0x45) },
+                    new[] { Rgb(0x10, 0x1C, 0x3A), Rgb(0x08, 0x0D, 0x1E) },
+                }, 0.0),
+        };
 
         var visual = new DrawingVisual();
         using (DrawingContext dc = visual.RenderOpen())
@@ -50,17 +75,16 @@ internal static class Art
                 new(sky[0], 0), new(sky[1], 0.55), new(sky[2], 1),
             }, new Point(0, 0), new Point(0, 1));
             dc.DrawRectangle(bg, null, new Rect(0, 0, width, height));
-            // A low sun glow behind the dunes.
-            var glow = new RadialGradientBrush(Color.FromArgb(dark ? (byte)0x55 : (byte)0x90, 0xFF, 0xD9, 0xB8), Color.FromArgb(0, 0xFF, 0xD9, 0xB8))
+            var glow = new RadialGradientBrush(Color.FromArgb(glowAlpha, glowRgb.R, glowRgb.G, glowRgb.B), Color.FromArgb(0, glowRgb.R, glowRgb.G, glowRgb.B))
             {
-                Center = new Point(0.68, 0.62), GradientOrigin = new Point(0.68, 0.62), RadiusX = 0.42, RadiusY = 0.5,
+                Center = glowPos, GradientOrigin = glowPos, RadiusX = 0.44, RadiusY = 0.52,
             };
             dc.DrawRectangle(glow, null, new Rect(0, 0, width, height));
             for (int i = 0; i < dunes.Length; i++)
             {
                 double baseY = height * (0.50 + i * 0.12);
                 double amp = height * (0.07 - i * 0.008);
-                double phase = 1.3 + i * 2.1;
+                double phase = 1.3 + phaseShift + i * 2.1;
                 var fill = new LinearGradientBrush(dunes[i][0], dunes[i][1], new Point(0, 0), new Point(0.3, 1));
                 dc.DrawGeometry(fill, null, Dune(width, height, baseY, amp, phase, 1.1 + i * 0.35));
             }

@@ -99,12 +99,16 @@ internal sealed class SettingsWindow : Window
         Heading(Say.It("Mac features", "Fitur Mac"));
         Check(Say.It("Alt+Tab opens TryMe's app switcher", "Alt+Tab memakai pengalih aplikasi TryMe"), settings.AppSwitcher, v => settings.AppSwitcher = v);
         Check(Say.It("Slide when switching virtual desktops (Ctrl+Win+Left/Right)", "Geser layar saat pindah desktop virtual (Ctrl+Win+Kiri/Kanan)"), settings.SpaceSlide, v => settings.SpaceSlide = v);
-        Check(Say.It("3-finger touchpad swipe switches apps directly", "Geser 3 jari di touchpad langsung pindah aplikasi"), settings.TouchpadSwipe, v => settings.TouchpadSwipe = v,
+        Check(Say.It("3-finger swipe switches apps; 4-finger pinch/spread opens Launchpad or Desktop", "Geser 3 jari pindah aplikasi; cubit/buka 4 jari untuk Launchpad atau Desktop"), settings.TouchpadSwipe, v => settings.TouchpadSwipe = v,
             Say.It("Your Windows 3-finger gesture comes back when you quit TryMe", "Gesture 3 jari Windows kembali saat TryMe ditutup"));
+        Check(Say.It("Quick Look in File Explorer (Space)", "Quick Look di File Explorer (Spasi)"), settings.QuickLook, v => settings.QuickLook = v);
+        Check(Say.It("Window tiling menu when hovering the green button", "Menu tata letak jendela saat kursor di tombol hijau"), settings.WindowTiling, v => settings.WindowTiling = v);
+        Check(Say.It("Animate windows into the Dock on minimize and restore", "Animasi jendela mengecil dan membesar ke ikon Dock"), settings.DockScale, v => settings.DockScale = v);
         Check(Say.It("Keyboard shortcuts", "Pintasan keyboard"), settings.Shortcuts, v => settings.Shortcuts = v);
         Shortcut("Spotlight", Hotkeys.Id.Spotlight);
         Shortcut("Mission Control", Hotkeys.Id.MissionControl);
         Shortcut("Launchpad", Hotkeys.Id.Launchpad);
+        Shortcut(Say.It("Screenshot", "Tangkapan layar"), Hotkeys.Id.Screenshot);
         Check(Say.It("Spotlight also searches your files", "Spotlight juga mencari file di folder Anda"), settings.SpotlightFiles, v => settings.SpotlightFiles = v);
 
         Heading(Say.It("Hot corners", "Sudut aktif"));
@@ -116,15 +120,18 @@ internal sealed class SettingsWindow : Window
 
         Heading(Say.It("Appearance", "Tampilan"));
         _mode = Choice(Say.It("Mode", "Mode tampilan"),
-            new[] { Say.It("Follow the wallpaper", "Ikuti wallpaper"), Say.It("Light", "Terang"), Say.It("Dark", "Gelap") },
+            new[] { Say.It("Follow the wallpaper", "Ikuti wallpaper"), Say.It("Light", "Terang"), Say.It("Dark", "Gelap"), Say.It("Auto (day / night)", "Otomatis (siang / malam)") },
             (int)settings.Appearance, i => settings.Appearance = (ThemeChoice)i);
-        _mode.ToolTip = Say.It("Light and Dark change Windows too, until you quit TryMe", "Terang dan Gelap juga mengubah Windows, sampai TryMe ditutup");
+        _mode.ToolTip = Say.It("Light, Dark and Auto (07:00–18:00 light) change Windows too, until you quit TryMe", "Terang, Gelap dan Otomatis (07.00–18.00 terang) juga mengubah Windows, sampai TryMe ditutup");
         Check(Say.It("Use TryMe's wallpaper", "Pakai wallpaper TryMe"), settings.MacWallpaper, v => settings.MacWallpaper = v,
             _system.WallpaperBlocked ? Say.It("Windows is showing a slideshow, so the wallpaper stays as it is", "Windows sedang memutar tayangan slide, jadi wallpaper tidak diganti")
                 : Say.It("Your own wallpaper comes back when you quit TryMe", "Wallpaper Anda kembali saat TryMe ditutup"));
         Check(Say.It("Use TryMe's pointers", "Pakai kursor TryMe"), settings.MacCursors, v => settings.MacCursors = v,
             Say.It("Your own pointers come back when you quit TryMe", "Kursor Anda kembali saat TryMe ditutup"));
-        Check(Say.It("Use TryMe's look in File Explorer", "Pakai tampilan TryMe di File Explorer"), settings.GlassExplorer, v => settings.GlassExplorer = v);
+        string? explorerBlock = ExplorerGlass.BlockReason();
+        Check(Say.It("Use TryMe's look in File Explorer", "Pakai tampilan TryMe di File Explorer"), settings.GlassExplorer, v => settings.GlassExplorer = v, explorerBlock);
+        if (settings.GlassExplorer && explorerBlock is not null)
+            _stack.Children.Add(new TextBlock { Text = explorerBlock, TextWrapping = TextWrapping.Wrap, Opacity = 0.72, FontSize = 11.5, Margin = new Thickness(24, 2, 0, 2) });
         Check(Say.It("Use round window buttons in other apps", "Pakai tombol jendela bulat di aplikasi lain"), settings.RoundButtons, v => settings.RoundButtons = v);
 
         Heading(Say.It("Backups", "Cadangan"), Say.It("TryMe makes one before it changes a Windows setting and keeps the latest 20",

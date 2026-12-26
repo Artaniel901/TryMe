@@ -66,9 +66,15 @@ public sealed class Settings
     public bool AppSwitcher { get; set; } = true;
     /// <summary>Horizontal slide animation when switching virtual desktops (Ctrl+Win+Left/Right).</summary>
     public bool SpaceSlide { get; set; } = true;
-    /// <summary>3-finger touchpad swipe slides directly between open apps without an Alt+Tab picker.</summary>
+    /// <summary>3-finger touchpad swipe slides directly between open apps; 4-finger pinch/spread opens Launchpad or Desktop.</summary>
     public bool TouchpadSwipe { get; set; } = true;
-    /// <summary>Alt+Space Spotlight, Ctrl+Alt+Up Mission Control, Ctrl+Alt+Down Launchpad.</summary>
+    /// <summary>Pressing Space on a file in File Explorer opens a macOS-style Quick Look preview.</summary>
+    public bool QuickLook { get; set; } = true;
+    /// <summary>Hovering the green window button opens a macOS Sequoia-style window tiling menu.</summary>
+    public bool WindowTiling { get; set; } = true;
+    /// <summary>Smooth 165 Hz scale animation into and out of the Dock icon when minimizing or restoring windows.</summary>
+    public bool DockScale { get; set; } = true;
+    /// <summary>Alt+Space Spotlight, Ctrl+Alt+Up Mission Control, Ctrl+Alt+Down Launchpad, Ctrl+Shift+4 Screenshot.</summary>
     public bool Shortcuts { get; set; } = true;
     /// <summary>Spotlight also finds files in the user's own folders.</summary>
     public bool SpotlightFiles { get; set; } = true;
@@ -97,6 +103,7 @@ public sealed class Settings
         IconSize = Math.Clamp(double.IsFinite(IconSize) ? IconSize : 48, 32, 80);
         Magnification = Math.Clamp(double.IsFinite(Magnification) ? Magnification : 1.6, 1.0, 2.2);
         if (!Enum.IsDefined(Language)) Language = Language.English;
+        if (!Enum.IsDefined(Appearance)) Appearance = ThemeChoice.FollowWindows;
         if (DownloadsSeen == default) DownloadsSeen = DateTime.UtcNow;
         Pinned?.RemoveAll(p => p is null || string.IsNullOrWhiteSpace(p.Key) || string.IsNullOrWhiteSpace(p.Target));
     }

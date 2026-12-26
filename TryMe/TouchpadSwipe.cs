@@ -32,7 +32,7 @@ internal sealed unsafe class TouchpadSwipe : IDisposable
 
     // Hybrid-mode multi-packet frame accumulator (parallel touchpads complete in a single report).
     int _expectedContacts, _seenSlots, _activeContacts;
-    double _sumX, _sumY;
+    readonly double[] _xs = new double[8], _ys = new double[8];
 
     public TouchpadSwipe()
     {
@@ -115,8 +115,6 @@ internal sealed unsafe class TouchpadSwipe : IDisposable
             _expectedContacts = (int)count;
             _seenSlots = 0;
             _activeContacts = 0;
-            _sumX = 0;
-            _sumY = 0;
         }
         else if (_expectedContacts <= 0) return;
 
@@ -138,8 +136,11 @@ internal sealed unsafe class TouchpadSwipe : IDisposable
                 {
                     double nx = Math.Clamp((rawX - slot.MinX) / slot.SpanX, 0, 1);
                     double ny = Math.Clamp((rawY - slot.MinY) / slot.SpanY, 0, 1);
-                    _sumX += nx;
-                    _sumY += ny;
+                    if (_activeContacts < _xs.Length)
+                    {
+                        _xs[_activeContacts] = nx;
+                        _ys[_activeContacts] = ny;
+                    }
                     _activeContacts++;
                 }
             }
@@ -148,14 +149,25 @@ internal sealed unsafe class TouchpadSwipe : IDisposable
 
         if (_seenSlots < _expectedContacts) return;
 
-        double avgX = _activeContacts > 0 ? _sumX / _activeContacts : 0;
-        double avgY = _activeContacts > 0 ? _sumY / _activeContacts : 0;
-        SwipeKind kind = _gesture.Update(_activeContacts, avgX, avgY, nowMs);
+        int n = Math.Min(_activeContacts, _xs.Length);
+        double avgX = 0, avgY = 0, spread = 0;
+        if (n > 0)
+        {
+            for (int i = 0; i < n; i++) { avgX += _xs[i]; avgY += _ys[i]; }
+            avgX /= n;
+            avgY /= n;
+            if (n >= 2)
+            {
+                for (int i = 0; i < n; i++) spread += double.Hypot(_xs[i] - avgX, _ys[i] - avgY);
+                spread /= n;
+            }
+        }
+        SwipeKind kind = _gesture.Update(_activeContacts, avgX, avgY, spread, nowMs);
         ResetFrame();
         if (kind != SwipeKind.None) Swiped?.Invoke(kind);
     }
 
-    void ResetFrame() => (_expectedContacts, _seenSlots, _activeContacts, _sumX, _sumY) = (0, 0, 0, 0, 0);
+    void ResetFrame() => (_expectedContacts, _seenSlots, _activeContacts) = (0, 0, 0);
 
     TouchpadDevice? GetDevice(IntPtr handle)
     {

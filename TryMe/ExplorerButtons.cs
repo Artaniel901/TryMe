@@ -12,7 +12,7 @@ namespace TryMe;
 internal sealed class ExplorerButtons
 {
     const uint WM_DESTROY = 0x02, WM_SETCURSOR = 0x20, WM_MOUSEACTIVATE = 0x21, WM_NCHITTEST = 0x84, WM_NCLBUTTONDOWN = 0xA1, WM_SYSCOMMAND = 0x112,
-        WM_MOUSEMOVE = 0x200, WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202, WM_LBUTTONDBLCLK = 0x203, WM_CAPTURECHANGED = 0x215, WM_MOUSELEAVE = 0x2A3, Work = 0x8001;
+        WM_TIMER = 0x113, WM_MOUSEMOVE = 0x200, WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202, WM_LBUTTONDBLCLK = 0x203, WM_CAPTURECHANGED = 0x215, WM_MOUSELEAVE = 0x2A3, Work = 0x8001;
     const int SC_CLOSE = 0xF060, SC_MINIMIZE = 0xF020, SC_MAXIMIZE = 0xF030, SC_RESTORE = 0xF120, HTCLIENT = 1, HTCAPTION = 2, MA_ACTIVATE = 1, MA_NOACTIVATE = 3;
     const int GWL_EXSTYLE = -20, WS_EX_LAYERED = 0x80000;
     const uint InFront = 0x13; // SWP_NOSIZE | NOMOVE | NOACTIVATE
@@ -183,7 +183,7 @@ internal sealed class ExplorerButtons
     {
         try
         {
-            if (window == _window) return Corner(message, l);
+            if (window == _window) return Corner(message, w, l);
             if (message == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
             if (message == WM_MOUSEMOVE && _sliders.TryGetValue(window, out ExplorerSlider? slider)) slider.Use();
             return null;
@@ -191,7 +191,7 @@ internal sealed class ExplorerButtons
         catch (Exception e) { Log.Write(e); return null; }
     }
 
-    IntPtr? Corner(uint message, IntPtr l)
+    IntPtr? Corner(uint message, IntPtr w, IntPtr l)
     {
         switch (message)
         {
@@ -206,13 +206,29 @@ internal sealed class ExplorerButtons
                 GetCursorPos(out POINT p);
                 GetWindowRect(_window, out RECT mine);
                 return ExplorerCorner.At(_look, p.X - mine.Left, p.Y - mine.Top) is >= 0 and < 3 ? MA_NOACTIVATE : MA_ACTIVATE;
+            case WM_TIMER when w == 7:
+                KillTimer(_window, 7);
+                if (_over == 2 && _pressed < 0 && GetWindowRect(_window, out RECT gr))
+                {
+                    var (gx, gy) = ExplorerCorner.Centre(_look, 2);
+                    int gh = (int)Math.Round(10 * _look.Scale), rx = gr.Left + (int)gx, ry = gr.Top + (int)gy;
+                    TilePopover.GreenHovered?.Invoke(_explorer, new RECT { Left = rx - gh, Top = ry - gh, Right = rx + gh, Bottom = ry + gh });
+                }
+                return 0;
             case WM_MOUSEMOVE:
                 var leave = new TRACKMOUSEEVENT { Size = Marshal.SizeOf<TRACKMOUSEEVENT>(), Flags = 2, Window = _window };
                 TrackMouseEvent(ref leave);
+                int prevOver = _over;
                 _over = At(l);
+                if (_over != prevOver)
+                {
+                    KillTimer(_window, 7);
+                    if (_over == 2 && _pressed < 0) SetTimer(_window, 7, 420, 0);
+                }
                 Paint();
                 return 0;
             case WM_MOUSELEAVE:
+                KillTimer(_window, 7);
                 _over = -1;
                 Paint();
                 return 0;
@@ -220,6 +236,7 @@ internal sealed class ExplorerButtons
                 Command(IsZoomed(_explorer) ? SC_RESTORE : SC_MAXIMIZE);
                 return 0;
             case WM_LBUTTONDOWN or WM_LBUTTONDBLCLK:
+                KillTimer(_window, 7);
                 _pressed = At(l);
                 bool open = _menuOpen || _wasOpen;
                 _wasOpen = false;
@@ -270,7 +287,10 @@ internal sealed class ExplorerButtons
             GlassWindow.Leaving(_explorer);
             Command(SC_CLOSE);
         }
-        else if (button == 1) Command(SC_MINIMIZE);
+        else if (button == 1)
+        {
+            if (WindowScale.OnMinimize?.Invoke(_explorer, () => Command(SC_MINIMIZE)) != true) Command(SC_MINIMIZE);
+        }
         else if (button == 2) Command(IsZoomed(_explorer) ? SC_RESTORE : SC_MAXIMIZE);
     }
 
@@ -305,4 +325,6 @@ internal sealed class ExplorerButtons
     [DllImport("user32.dll")] static extern IntPtr SetCursor(IntPtr cursor);
     [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr window);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT place);
+    [DllImport("user32.dll")] static extern IntPtr SetTimer(IntPtr window, IntPtr id, uint milliseconds, IntPtr routine);
+    [DllImport("user32.dll")] static extern bool KillTimer(IntPtr window, IntPtr id);
 }

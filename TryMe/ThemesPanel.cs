@@ -35,8 +35,16 @@ internal sealed class ThemesPanel : GlassPanel
 
     protected override UIElement Build()
     {
-        _row ??= new SwatchRow(Scene.Videos.Select(v => (v.Id, (string?)LiveDesktop.FileOf(v.Id, "-small.jpg"), v.Focus))
-            .Where(v => File.Exists(v.Item2)).Append(("", Wallpaper.Path(), Scene.OwnLight.Focus)).ToList(), VisualTreeHelper.GetDpi(this).DpiScaleX);
+        if (_row is null)
+        {
+            var items = Scene.Videos
+                .Select(v => (v.Id, (string?)LiveDesktop.FileOf(v.Id, "-small.jpg"), v.Focus))
+                .Where(v => File.Exists(v.Item2))
+                .Concat(Scene.BuiltIn.Select(s => (s.Id, (string?)Art.ThemeThumb(s.Id), s.Focus)))
+                .Append(("", Wallpaper.Path(), Scene.OwnLight.Focus))
+                .ToList();
+            _row = new SwatchRow(items, VisualTreeHelper.GetDpi(this).DpiScaleX);
+        }
         _row.Show(_settings.LiveVideo ?? "", id => _choose(id.Length == 0 ? null : id));
         (string Name, Func<bool> Get, Action<bool> Set)[] all =
         {

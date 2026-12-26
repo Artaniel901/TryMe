@@ -2,7 +2,7 @@ using System.Windows.Media;
 
 namespace TryMe;
 
-public enum ThemeChoice { FollowWindows, Light, Dark }
+public enum ThemeChoice { FollowWindows, Light, Dark, Auto }
 
 /// <summary>
 /// The colours in use now: they come from the wallpaper (<see cref="TryMe.Scene"/>) and from light
@@ -86,7 +86,13 @@ internal static class Theme
     static (bool Dark, Scene Scene) Look(Settings settings, string? video)
     {
         Scene scene = Scene.For(video, video is null && Wallpaper.IsDark());
-        return (settings.Appearance switch { ThemeChoice.Dark => true, ThemeChoice.Light => false, _ => scene.PrefersDark }, scene);
+        return (settings.Appearance switch
+        {
+            ThemeChoice.Dark => true,
+            ThemeChoice.Light => false,
+            ThemeChoice.Auto => AutoAppearance.IsDark(DateTime.Now.TimeOfDay),
+            _ => scene.PrefersDark,
+        }, scene);
     }
 
     /// <summary>Draw something as it will look with another video. Nothing on the screen changes.</summary>

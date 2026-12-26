@@ -451,6 +451,10 @@ internal static class RoundPlan
     public static int Free(RECT patch, RECT shown) => (patch.Right + shown.Right) / 2 - 1;
 
     /// <summary>All the place of the program's buttons up to the edge of the window. The round ones stand in it, and it takes the mouse.</summary>
-    public static RECT Discs(TitleButtons b, RECT shown, double scale) =>
-        new() { Left = Math.Max(shown.Left, Math.Min(b.Left - 2, shown.Right - ExplorerCorner.RightWidth(b.Single, scale))), Top = b.Top, Right = shown.Right, Bottom = b.Bottom };
+    public static RECT Discs(TitleButtons b, RECT shown, double scale)
+    {
+        // Flush with the top edge of the window when the buttons sit in the top title bar so moving off the Menu Bar never hits an uncovered sliver of native Close.
+        int top = b.Top > shown.Top && b.Top - shown.Top <= (int)Math.Ceiling(28 * scale) ? shown.Top : b.Top;
+        return new() { Left = Math.Max(shown.Left, Math.Min(b.Left - 2, shown.Right - ExplorerCorner.RightWidth(b.Single, scale))), Top = top, Right = shown.Right, Bottom = b.Bottom };
+    }
 }

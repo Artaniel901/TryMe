@@ -32,11 +32,14 @@ public partial class App : Application
     SpotlightWindow? _spotlight;
     LaunchpadWindow? _launchpad;
     MissionControl? _mission;
+    QuickLookWindow? _quickLook;
     LiveDesktop? _desktop;
     ExplorerGlass? _explorer;
     AppButtons? _buttons;
     SpaceSlide? _spaces;
     TouchpadSwipe? _touchpad;
+    WindowScale? _scale;
+    readonly DispatcherTimer _autoTheme = new();
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -143,6 +146,7 @@ public partial class App : Application
         // ---- the desktop itself ----
         _desktop = new LiveDesktop(_settings);
         _desktop.Woke += _bar.UpdateClock;
+        _desktop.Woke += CheckAutoTheme;
         _bar.EnvironmentChanged += _desktop.Refresh;
         _bar.ShellRestarted += _desktop.Refresh;
         _tracker.ForegroundMoved += _desktop.Look;
@@ -177,12 +181,24 @@ public partial class App : Application
         _dock.OpenLaunchpad = ToggleLaunchpad;
         _switcher = new AppSwitcher(_tracker);
         _spaces = new SpaceSlide(_bar.Handle, _dock.Handles);
+        _scale = new WindowScale(_bar.Handle, _dock.Handles, w =>
+        {
+            try { return Dispatcher.Invoke(() => _dock.IconPixelBox(w), DispatcherPriority.Send, CancellationToken.None, TimeSpan.FromMilliseconds(40)); }
+            catch { return null; }
+        });
+        WindowScale.OnMinimize = (w, commit) => _scale?.Minimize(w, commit) == true;
+        _dock.OnRestore = (w, icon) => _scale?.Restore(w, icon) == true;
+        TilePopover.GreenHovered = (w, r) => Dispatcher.BeginInvoke(() =>
+        {
+            if (_settings.WindowTiling && !_fullscreen) TilePopover.ShowFor(w, r, _sizer.Leave);
+        });
         _touchpad = new TouchpadSwipe();
         _touchpad.Swiped += OnTouchpadSwipe;
         _keys = new KeyHook { VolumeKeys = _panels.Audio.Available, Control = _explorer.Soon, SpaceStep = _spaces.Step };
         _keys.Step += back => _switcher.Step(back);
         _keys.Commit += () => _switcher.Commit();
         _keys.Cancel += () => _switcher.Cancel();
+        _keys.QuickLookToggle += ToggleQuickLook;
         _keys.Volume += step =>
         {
             if (step == 0) _panels.ToggleMute();
@@ -192,10 +208,15 @@ public partial class App : Application
         _hotkeys = new Hotkeys();
         _hotkeys.Pressed += id =>
         {
-            if (id == Hotkeys.Id.Spotlight) ToggleSpotlight();
-            else if (id == Hotkeys.Id.MissionControl) ToggleMissionControl();
-            else ToggleLaunchpad();
+            switch (id)
+            {
+                case Hotkeys.Id.Spotlight: ToggleSpotlight(); break;
+                case Hotkeys.Id.MissionControl: ToggleMissionControl(); break;
+                case Hotkeys.Id.Launchpad: ToggleLaunchpad(); break;
+                case Hotkeys.Id.Screenshot: ScreenshotHud.Begin(); break;
+            }
         };
+        _autoTheme.Tick += (_, _) => CheckAutoTheme();
         _corners.Tick += (_, _) => CheckCorners();
         ApplyFeatures();
         _settings.Changed += ApplyFeatures;
@@ -255,6 +276,9 @@ public partial class App : Application
     /// <summary>Everything as the user had it without TryMe.</summary>
     void GiveBack()
     {
+        WindowScale.OnMinimize = null;
+        TilePopover.GreenHovered = null;
+        _scale?.Dispose();
         _spaces?.Stop();
         _buttons?.Stop();
         _explorer?.Stop();
@@ -272,16 +296,20 @@ public partial class App : Application
 
     void ApplyFeatures()
     {
-        bool spaceSlide = _settings.SpaceSlide && _settings.Motion && Ui.Moves && !_fullscreen;
+        bool motion = _settings.Motion && Ui.Moves && !_fullscreen;
+        bool spaceSlide = _settings.SpaceSlide && motion;
         if (_spaces is not null) _spaces.Enabled = spaceSlide;
+        if (_scale is not null) _scale.Enabled = _settings.DockScale && motion;
         _touchpad?.Set(_settings.TouchpadSwipe && !_fullscreen);
         if (_keys is not null)
         {
             _keys.AltTab = _settings.AppSwitcher;
             _keys.SpaceSlide = spaceSlide;
+            _keys.QuickLook = _settings.QuickLook && !_fullscreen;
             _keys.Suspended = _fullscreen;
         }
         _hotkeys?.Set(_settings.Shortcuts);
+        ScheduleAutoTheme();
         bool corners = _settings.HotCorners && new[] { _settings.CornerTopLeft, _settings.CornerTopRight, _settings.CornerBottomLeft, _settings.CornerBottomRight }
             .Any(c => c != CornerAction.None);
         if (corners != _corners.IsEnabled)
@@ -291,10 +319,30 @@ public partial class App : Application
         }
     }
 
+    void ScheduleAutoTheme()
+    {
+        _autoTheme.Stop();
+        if (_settings.Appearance != ThemeChoice.Auto) return;
+        DateTime now = DateTime.Now;
+        TimeSpan wait = AutoAppearance.NextSwitch(now) - now + TimeSpan.FromSeconds(1);
+        if (wait < TimeSpan.FromSeconds(2)) wait = TimeSpan.FromSeconds(2);
+        _autoTheme.Interval = wait;
+        _autoTheme.Start();
+    }
+
+    void CheckAutoTheme()
+    {
+        if (_settings.Appearance != ThemeChoice.Auto) return;
+        _system.Apply();
+        ApplyExplorer();
+        _buttons?.Renew();
+        ScheduleAutoTheme();
+    }
+
     void OnTouchpadSwipe(SwipeKind kind)
     {
         if (_fullscreen || !_settings.TouchpadSwipe) return;
-        Log.Diag("touchpad 3-finger swipe: " + kind);
+        Log.Diag("touchpad gesture: " + kind);
         if (kind is SwipeKind.Next or SwipeKind.Prev)
         {
             CloseOverlays();
@@ -312,6 +360,16 @@ public partial class App : Application
         {
             if (_mission is not null) _mission.Dismiss();
             else { CloseOverlays(); PressWinKey(0x44); } // Win+D Show Desktop
+        }
+        else if (kind == SwipeKind.Pinch)
+        {
+            ToggleLaunchpad();
+        }
+        else if (kind == SwipeKind.Spread)
+        {
+            CloseOverlays();
+            PopupWindow.CloseAll(false);
+            PressWinKey(0x44); // Win+D Show Desktop
         }
     }
 
@@ -345,6 +403,32 @@ public partial class App : Application
         _spotlight?.Dismiss(false);
         _launchpad?.Dismiss();
         _mission?.Dismiss();
+        _quickLook?.Dismiss(false);
+        TilePopover.CloseCurrent();
+    }
+
+    void ToggleQuickLook(IntPtr explorerHwnd)
+    {
+        if (_quickLook is not null) { _quickLook.Dismiss(true); return; }
+        if (!_settings.QuickLook || _fullscreen || explorerHwnd == IntPtr.Zero) return;
+        string? path = ExplorerSelection.SelectedPath(explorerHwnd);
+        if (path is null) return;
+        CloseOverlays();
+        PopupWindow.CloseAll(false);
+        var w = _quickLook = new QuickLookWindow(path);
+        if (_keys is not null) _keys.QuickLookOpen = true;
+        w.Leaving += () =>
+        {
+            if (_quickLook == w) _quickLook = null;
+            if (_keys is not null) _keys.QuickLookOpen = false;
+        };
+        w.Closed += (_, _) =>
+        {
+            if (_quickLook == w) _quickLook = null;
+            if (_keys is not null) _keys.QuickLookOpen = false;
+        };
+        w.Present();
+        Log.Diag("quick look opened: " + Path.GetFileName(path));
     }
 
     void ToggleSpotlight()
@@ -372,6 +456,7 @@ public partial class App : Application
     void ToggleMissionControl()
     {
         if (_mission is not null) { _mission.Dismiss(); return; }
+        if (!MissionControl.HasWindows(_tracker)) return; // never open an empty blurred screen when no window is open
         CloseOverlays();
         PopupWindow.CloseAll(false);
         var w = _mission = new MissionControl(_tracker);
@@ -383,7 +468,13 @@ public partial class App : Application
 
     void CheckCorners()
     {
-        GetCursorPos(out POINT p);
+        // On the Secure Desktop (Ctrl+Alt+Del, UAC, Lock screen), GetCursorPos fails and leaves (0, 0),
+        // which would otherwise look like resting in the top-left hot corner (Mission Control).
+        if (!GetCursorPos(out POINT p))
+        {
+            _cornerTracker.Reset();
+            return;
+        }
         RECT m = PrimaryMonitor().monitor;
         Corner corner = _cornerTracker.Sample(p.X, p.Y, new Area(m.Left, m.Top, m.Width, m.Height), _corners.Interval.TotalSeconds);
         // Nothing while a game or video is fullscreen, while dragging, or while a menu is open.
@@ -424,8 +515,12 @@ public partial class App : Application
         if (_bar is not null)
         {
             CloseOverlays();
+            _autoTheme.Stop();
+            WindowScale.OnMinimize = null;
+            TilePopover.GreenHovered = null;
             _keys?.Dispose();
             _touchpad?.Dispose();
+            _scale?.Dispose();
             _spaces?.Dispose();
             _hotkeys?.Dispose();
             _corners.Stop();
@@ -546,14 +641,18 @@ public partial class App : Application
         else if (_fullWindow != IntPtr.Zero && front != _fullWindow) TuckAwayFullscreen(front);
         if (full == _fullscreen) return;
         _fullscreen = full;
-        bool spaceSlide = _settings.SpaceSlide && _settings.Motion && Ui.Moves && !full;
+        bool motion = _settings.Motion && Ui.Moves && !full;
+        bool spaceSlide = _settings.SpaceSlide && motion;
         if (_spaces is not null) _spaces.Enabled = spaceSlide;
+        if (_scale is not null) _scale.Enabled = _settings.DockScale && motion;
         _touchpad?.Set(_settings.TouchpadSwipe && !full);
         if (_keys is not null)
         {
             _keys.Suspended = full; // a game keeps Windows' own Alt+Tab and volume keys
             _keys.SpaceSlide = spaceSlide;
+            _keys.QuickLook = _settings.QuickLook && !full;
         }
+        if (full) { _quickLook?.Dismiss(false); TilePopover.CloseCurrent(); }
         _bar.SetHidden(full);
         _dock.SetHidden(full);
         if (_desktop is not null) _desktop.FullScreen = full;

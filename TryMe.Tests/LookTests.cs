@@ -29,7 +29,7 @@ public class SayTests
 
 public class SceneTests
 {
-    public static TheoryData<Scene> All => new(Scene.Videos.Append(Scene.OwnLight).Append(Scene.OwnDark));
+    public static TheoryData<Scene> All => new(Scene.Videos.Concat(Scene.BuiltIn).Append(Scene.OwnLight).Append(Scene.OwnDark));
 
     static double Light(double c) => (c /= 255) <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
 
@@ -67,6 +67,12 @@ public class SceneTests
         Assert.Same(Scene.OwnLight, Scene.For(null, ownIsDark: false));
         Assert.Same(Scene.OwnDark, Scene.For(null, ownIsDark: true));
         Assert.Equal("train", Scene.For("train", ownIsDark: true).Id);
+        Assert.Equal(3, Scene.BuiltIn.Count);
+        Assert.True(Scene.IsBuiltIn("dusk"));
+        Assert.True(Scene.IsBuiltIn("fjord"));
+        Assert.True(Scene.IsBuiltIn("dawn"));
+        Assert.False(Scene.IsBuiltIn("train"));
+        Assert.Equal("dusk", Scene.For("dusk", ownIsDark: false).Id);
     }
 }
 

@@ -50,6 +50,18 @@ internal sealed class ExplorerGlass(Action<IntPtr, ExplorerButtons, RECT?> menu)
     /// <summary>The glass is dark and the writing on it is Explorer's, so Explorer has to write in white. Without transparency in Windows there is no glass.</summary>
     static bool Suits() => ThemeSetting.WindowsIsDark() && Backdrop.TransparencyEffectsOn() && !System.Windows.SystemParameters.HighContrast;
 
+    /// <summary>Plain-language reason why glass File Explorer is currently inactive, or null when ready.</summary>
+    public static string? BlockReason()
+    {
+        if (System.Windows.SystemParameters.HighContrast)
+            return Say.It("Disabled while Windows High Contrast is on.", "Nonaktif saat mode Kontras Tinggi Windows menyala.");
+        if (!ThemeSetting.WindowsIsDark())
+            return Say.It("Windows is in Light mode. Pick Dark mode above (or Windows Dark mode) for transparent glass File Explorer.", "Windows sedang mode Terang. Pilih Mode Gelap di atas (atau mode gelap Windows) agar File Explorer menjadi kaca transparan.");
+        if (!Backdrop.TransparencyEffectsOn())
+            return Say.It("Turn on Transparency effects in Windows Settings > Personalization > Colors.", "Aktifkan efek Transparansi di Pengaturan Windows > Personalisasi > Warna.");
+        return null;
+    }
+
     void Start()
     {
         using var ready = new ManualResetEventSlim();
@@ -794,9 +806,10 @@ internal sealed class GlassWindow
         if (_bare) { Bare(room); return; }
         bool tabs = _pages.Count > 1;
         int column = _files != 0 ? PlaceIn(_files, _window).Left : _tree != 0 ? PlaceIn(GetParent(_tree), _window).Right + Px(4) : 0;
-        ExplorerPlan plan = _plan = ExplorerPlan.Folded(scale, tabs, _all.Toolbar, column, IsZoomed(_window) ? Outside() : null);
-        int height = ExplorerPlan.RowsHeight(scale);
-        if (_rows == 0 || PlaceIn(_rows, _window).Height != height)
+        int actualHeight = _rows == 0 ? 0 : PlaceIn(_rows, _window).Height;
+        bool rowsOk = _rows != 0 && ExplorerPlan.MatchesRowsHeight(actualHeight, scale);
+        ExplorerPlan plan = _plan = ExplorerPlan.Folded(scale, tabs, _all.Toolbar, column, IsZoomed(_window) ? Outside() : null, rowsOk ? actualHeight : null);
+        if (!rowsOk)
         {
             // A new window gets its rows a moment later. The page already goes to its place, so that nothing jumps when they are there.
             if (_cut is null) Pages();
@@ -811,7 +824,7 @@ internal sealed class GlassWindow
             if (_still.Waits) return;
         }
         if (_cut != (plan.CutFrom, plan.CutTo)) Cut(plan);
-        if (Put(_rows, plan.RowsLeft, plan.RowsTop, room.Right - plan.RowsLeft, height)) Count();
+        if (Put(_rows, plan.RowsLeft, plan.RowsTop, room.Right - plan.RowsLeft, actualHeight)) Count();
         Pages();
         Pull(tabs, plan.RowsLeft, room.Right);
         _buttons!.Place(plan, scale);

@@ -32,6 +32,17 @@ public sealed record Scene(string Id, string English, string Indonesian, uint Sh
             new(0x040E18, 0.66, 0xF8FDFD, 0x86EFEC, 0x04191C, Thinner: 0.26), new(0xF1F8F9, 0.78, 0x0B1C22, 0x0D3A42, 0xF3FCFC)),
     };
 
+    /// <summary>Built-in original procedural themes generated in code so Themes is always populated on every PC.</summary>
+    public static readonly IReadOnlyList<Scene> BuiltIn = new Scene[]
+    {
+        new("dusk", "Dusk hills", "Bukit senja", 0x0E1022, 0.62, 0.50, 0xFAF8FF, 0xFFD9B8, 0.58, true,
+            new(0x131122, 0.72, 0xFAF8FF, 0xFFE2AE, 0x1A150C), new(0xF6F3FA, 0.78, 0x181524, 0x4A3882, 0xFAF8FF)),
+        new("fjord", "Midnight fjord", "Teluk malam", 0x05111A, 0.56, 0.52, 0xF5FCFD, 0x70ECEC, 0.44, true,
+            new(0x07151E, 0.72, 0xF5FCFD, 0x86EFEC, 0x051A1E), new(0xF0F8FA, 0.78, 0x0B1E26, 0x0F4C5C, 0xF4FCFD)),
+        new("dawn", "Morning mist", "Kabut pagi", 0xFFFFFF, 0.12, 0.55, 0x161B2A, 0x7FA8F0, 0.52, false,
+            new(0x171A26, 0.74, 0xF9FAFE, 0xA8C8FF, 0x0C182E), new(0xF5F7FC, 0.78, 0x151B2B, 0x264A8A, 0xF8FAFF)),
+    };
+
     /// <summary>The user's own Windows wallpaper, when it is a light picture.</summary>
     public static readonly Scene OwnLight = new("", "My wallpaper", "Wallpaper saya", 0xFFFFFF, 0, 0.70, 0x1E1A1B, 0xEC968C, 0.47, false,
         new(0x1C181A, 0.78, 0xFDFBFB, 0xFFD9D3, 0x231A1A), new(0xFFFDFC, 0.72, 0x1E1A1B, 0x3A2C2C, 0xFFFAFA));
@@ -39,9 +50,13 @@ public sealed record Scene(string Id, string English, string Indonesian, uint Sh
     /// <summary>The same for a dark picture: white text over a dark shade.</summary>
     public static readonly Scene OwnDark = OwnLight with { Shade = 0x0A0A0C, Top = 0.55, Corner = 0.50, WallInk = 0xFFFFFF, PrefersDark = true };
 
-    /// <param name="video">Name of the video; null = the user's own wallpaper.</param>
+    /// <summary>Whether <paramref name="id"/> is one of the built-in procedural themes.</summary>
+    public static bool IsBuiltIn(string? id) => !string.IsNullOrEmpty(id) && BuiltIn.Any(s => s.Id == id);
+
+    /// <param name="video">Name of the video or built-in theme; null = the user's own wallpaper.</param>
     /// <param name="ownIsDark">Whether that wallpaper is dark behind the Menu Bar.</param>
-    public static Scene For(string? video, bool ownIsDark) => Videos.FirstOrDefault(s => s.Id == video) ?? (ownIsDark ? OwnDark : OwnLight);
+    public static Scene For(string? video, bool ownIsDark) =>
+        Videos.FirstOrDefault(s => s.Id == video) ?? BuiltIn.FirstOrDefault(s => s.Id == video) ?? (ownIsDark ? OwnDark : OwnLight);
 
     public string Name => Say.It(English, Indonesian);
 

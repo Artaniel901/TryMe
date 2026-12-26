@@ -119,6 +119,18 @@ public class CornerTrackerTests
         Assert.Equal(Corner.None, t.Sample(0, 0, Screen, 0.1));
         Assert.Equal(Corner.None, t.Sample(300, 0, Screen, 0.1));  // along the top edge, not a corner
     }
+
+    [Fact]
+    public void Reset_clears_partial_dwell_when_cursor_cannot_be_read()
+    {
+        var t = new CornerTracker();
+        t.Sample(0, 0, Screen, 0.1);
+        Assert.Equal(Corner.None, t.Sample(0, 0, Screen, 0.2)); // 0.2 s held, just under 0.25 s dwell
+        t.Reset(); // e.g. Secure Desktop (Ctrl+Alt+Del / UAC) where GetCursorPos fails
+        Assert.Equal(Corner.None, t.Sample(0, 0, Screen, 0.1)); // restarts cleanly instead of firing
+        Assert.Equal(Corner.None, t.Sample(0, 0, Screen, 0.1));
+        Assert.Equal(Corner.TopLeft, t.Sample(0, 0, Screen, 0.2));
+    }
 }
 
 public class MruAndPagesAndFilterTests

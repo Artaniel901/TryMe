@@ -30,6 +30,7 @@ internal sealed class LiveDesktop : IDisposable
         _layers.Failed = Log.Write;
         _pc.Slept += () =>
         {
+            if (Scene.IsBuiltIn(settings.LiveVideo)) return;
             Take(settings, new WallpaperTurn(settings.LiveVideo, settings.LiveSession).Slept(Scene.VideoNames, settings.ChangeVideo, Exists));
             Theme.Update(settings);
             Apply();
@@ -53,6 +54,7 @@ internal sealed class LiveDesktop : IDisposable
     /// <summary>First thing at the start, before anything takes its colours from the wallpaper.</summary>
     public static void Start(Settings settings)
     {
+        if (Scene.IsBuiltIn(settings.LiveVideo)) return;
         string session;
         try { session = PcSession.Current(); }
         catch (System.ComponentModel.Win32Exception e)
@@ -65,12 +67,14 @@ internal sealed class LiveDesktop : IDisposable
         Take(settings, turn);
     }
 
-    /// <summary>The video of the next session; null = the user's own wallpaper.</summary>
+    /// <summary>The video or built-in theme of the next session; null = the user's own wallpaper.</summary>
     public static string? NextVideo(Settings settings) =>
-        new WallpaperTurn(settings.LiveVideo, settings.LiveSession).Started("the next", Scene.VideoNames, settings.ChangeVideo, Exists).Video;
+        Scene.IsBuiltIn(settings.LiveVideo)
+            ? settings.LiveVideo
+            : new WallpaperTurn(settings.LiveVideo, settings.LiveSession).Started("the next", Scene.VideoNames, settings.ChangeVideo, Exists).Video;
 
-    /// <summary>Its first picture.</summary>
-    public static string? NextStill(Settings settings) => NextVideo(settings) is { } video ? FileOf(video, ".jpg") : null;
+    /// <summary>Its first picture (only for video wallpapers).</summary>
+    public static string? NextStill(Settings settings) => NextVideo(settings) is { } video && Exists(video) ? FileOf(video, ".jpg") : null;
 
     static void Take(Settings settings, WallpaperTurn turn)
     {
@@ -113,7 +117,8 @@ internal sealed class LiveDesktop : IDisposable
             (_clock, _clockFor) = (DrawClock(wanted.Item1, wanted.Item2, scene, scale), wanted);
             MemoryRelease.Soon(); // drawing it leaves 3 MB behind, and that every minute
         }
-        _layers.Wish = new LiveWish(_settings.LiveVideo is { } video ? FileOf(video) : null, _settings.Motion && Ui.Moves,
+        string? videoPath = _settings.LiveVideo is { } video && Exists(video) ? FileOf(video) : null;
+        _layers.Wish = new LiveWish(videoPath, _settings.Motion && Ui.Moves,
             Front(scene, _clock, scale), _settings.EdgeLight ? scene.Rim : null, scale);
     }
 

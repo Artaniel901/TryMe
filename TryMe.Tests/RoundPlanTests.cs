@@ -86,7 +86,7 @@ public class RoundPlanTests
 
     // ---- the buttons Windows draws -----------------------------------------------------------------
 
-    /// <summary>The signs as they appear on reference pictures: from the right edge, and from the upper edge of what shows.</summary>
+    /// <summary>The signs as they are on the photos of 24 Dec 2026: from the right edge, and from the upper edge of what shows.</summary>
     static IEnumerable<Native.RECT> Signs(Native.RECT shown, int count, double middle)
     {
         foreach (double x in new[] { 36.5, 107.5, 176.5 }.Take(count))
@@ -505,7 +505,7 @@ public class RoundPlanTests
     }
 
     [Theory]
-    [InlineData(1.5, 0xFF111114u, 0xFFA5A5A5u, 45, true)]   // dark Electron/VS Code-like (restore icon)
+    [InlineData(1.5, 0xFF111114u, 0xFFA5A5A5u, 45, true)]   // dark Antigravity-like (restore icon)
     [InlineData(1.5, 0xFFF3F3F3u, 0xFF1E1E1Eu, 68, false)]  // light custom titlebar (hollow maximise square)
     [InlineData(1.0, 0xFF181818u, 0xFFD0D0D0u, 36, false)]  // 100% scale dark
     public void OfPicture_finds_custom_titlebar_buttons(double scale, uint bg, uint fg, int step, bool restore)
@@ -576,6 +576,18 @@ public class RoundPlanTests
         }
         Assert.Null(RoundPlan.OfPicture(onlyX, w, h, ox, oy, shown, scale));
     }
+
+    [Fact]
+    public void Discs_reaches_window_top_so_no_close_strip_leaks_under_menu_bar()
+    {
+        Native.RECT shown = At(0, 45, 2560, 1495);
+        // Simulate an Electron/Antigravity or custom title bar whose buttons begin 8 px below shown.Top.
+        TitleButtons low = new(2412, 53, 2560, 113, 2438, 2484, 2530, false, 0, 2);
+        Native.RECT discs = RoundPlan.Discs(low, shown, 1.5);
+        Assert.Equal(shown.Top, discs.Top);
+        Assert.Equal(shown.Right, discs.Right);
+        Assert.Equal(low.Bottom, discs.Bottom);
+    }
 }
 
 /// <summary>The same buttons at the right end of a title row.</summary>
@@ -602,7 +614,7 @@ public class ButtonsAtRightTests
     [Fact]
     public void They_stand_where_the_approved_picture_has_them()
     {
-        // picture A: red 97, yellow 63 and green 29 pixels from the right edge
+        // 24 Dec 2026, picture A: red 97, yellow 63 and green 29 pixels from the right edge
         CornerLook look = Look();
         Assert.Equal([97, 63, 29], Enumerable.Range(0, 3).Select(i => look.Width - (int)ExplorerCorner.Centre(look, i).X - 1));
         Assert.Equal([0xFFFF5C5Fu, 0xFFFAC800u, 0xFF34C759u], Enumerable.Range(0, 3).Select(i => Inside(look, i)[0]));

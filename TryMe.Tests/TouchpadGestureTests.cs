@@ -121,4 +121,38 @@ public class TouchpadGestureTests
             (350, 3, 0.40, 0.50),
             (390, 3, 0.52, 0.50)));
     }
+
+    [Fact]
+    public void Four_and_five_finger_pinch_in_fires_launchpad_once()
+    {
+        var g = new TouchpadGesture();
+        Assert.Equal(SwipeKind.None, g.Update(4, 0.50, 0.50, 0.24, 0));
+        Assert.Equal(SwipeKind.None, g.Update(4, 0.50, 0.50, 0.19, 30));
+        Assert.Equal(SwipeKind.Pinch, g.Update(4, 0.51, 0.50, 0.15, 60));
+        Assert.Equal(SwipeKind.None, g.Update(4, 0.51, 0.50, 0.10, 80)); // no double fire
+        Assert.Equal(SwipeKind.None, g.Update(0, 0, 0, 0, 100));
+
+        // 5-finger thumb+fingers pinch like MacBook
+        Assert.Equal(SwipeKind.None, g.Update(5, 0.50, 0.50, 0.26, 200));
+        Assert.Equal(SwipeKind.Pinch, g.Update(5, 0.49, 0.51, 0.16, 260));
+    }
+
+    [Fact]
+    public void Four_finger_spread_out_fires_show_desktop()
+    {
+        var g = new TouchpadGesture();
+        Assert.Equal(SwipeKind.None, g.Update(4, 0.50, 0.50, 0.12, 0));
+        Assert.Equal(SwipeKind.None, g.Update(4, 0.50, 0.50, 0.14, 25));
+        Assert.Equal(SwipeKind.Spread, g.Update(4, 0.50, 0.50, 0.18, 55));
+        Assert.Equal(SwipeKind.None, g.Update(4, 0.50, 0.50, 0.22, 80));
+    }
+
+    [Fact]
+    public void Four_finger_horizontal_swipe_does_not_trigger_pinch_or_spread()
+    {
+        var g = new TouchpadGesture();
+        Assert.Equal(SwipeKind.None, g.Update(4, 0.60, 0.50, 0.20, 0));
+        Assert.Equal(SwipeKind.None, g.Update(4, 0.50, 0.50, 0.13, 60)); // centroid shifted 0.10 -> desktop swipe, not pinch
+        Assert.Equal(SwipeKind.None, g.Update(0, 0, 0, 0, 90));
+    }
 }

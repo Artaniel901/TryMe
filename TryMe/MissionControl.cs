@@ -28,16 +28,25 @@ internal sealed class MissionControl : FullScreenOverlay
     readonly List<(IntPtr Window, string Title, string App)> _windows;
     Shown? _hot;
 
-    public MissionControl(WindowTracker tracker) : base("Mission Control")
+    /// <summary>False when no open window is visible, so Mission Control does not show an empty blurred screen.</summary>
+    public static bool HasWindows(WindowTracker tracker) => OpenWindows(tracker).Count > 0;
+
+    static List<(IntPtr Window, string Title, string App)> OpenWindows(WindowTracker tracker)
     {
         // Windows that are on screen now, the most recently used first (the order Windows keeps).
         var apps = tracker.Apps.SelectMany(a => a.Windows.Select(w => (w, a.App.Name))).ToDictionary(x => x.w, x => x.Name);
-        _windows = new();
+        var list = new List<(IntPtr, string, string)>();
         EnumWindows((hwnd, _) =>
         {
-            if (apps.TryGetValue(hwnd, out string? app) && IsWindowVisible(hwnd) && !IsIconic(hwnd)) _windows.Add((hwnd, WindowTitle(hwnd), app));
+            if (apps.TryGetValue(hwnd, out string? app) && IsWindowVisible(hwnd) && !IsIconic(hwnd)) list.Add((hwnd, WindowTitle(hwnd), app));
             return true;
         }, IntPtr.Zero);
+        return list;
+    }
+
+    public MissionControl(WindowTracker tracker) : base("Mission Control")
+    {
+        _windows = OpenWindows(tracker);
 
         var root = new Grid { Background = Brushes.Transparent }; // so clicks on empty space reach it
         root.Children.Add(_canvas);

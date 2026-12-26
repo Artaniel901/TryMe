@@ -37,6 +37,7 @@
     <Compile Include="..\TryMe\RoundPlan.cs" Link="RoundPlan.cs" />
     <Compile Include="..\TryMe\SpaceSlidePlan.cs" Link="SpaceSlidePlan.cs" />
     <Compile Include="..\TryMe\TouchpadGesture.cs" Link="TouchpadGesture.cs" />
+    <Compile Include="..\TryMe\MacFeaturePlans.cs" Link="MacFeaturePlans.cs" />
     <Compile Include="..\TryMe\StillTimes.cs" Link="StillTimes.cs" />
     <Compile Include="..\TryMe\Native.cs" Link="Native.cs" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />

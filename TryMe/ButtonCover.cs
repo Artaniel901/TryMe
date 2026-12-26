@@ -569,6 +569,7 @@ internal sealed class ButtonCover
                 if (w == 3) _all.Ask(_window, true);
                 else if (w == 4) Zoomable();
                 else if (w == 5) Rise();
+                else if (w == 7) OfferTile();
                 else Back();
                 return 0;
             case WM_NCHITTEST: return HTCLIENT;
@@ -588,10 +589,18 @@ internal sealed class ButtonCover
                 _inside = true;
                 TellWhenItLeaves();
                 Pull();
+                int prevOver = _over;
                 _over = _held ? -1 : ExplorerCorner.At(_look, x, y);
+                if (_over != prevOver)
+                {
+                    KillTimer(_discs, 7);
+                    if (_over == 2 && _pressed < 0 && _row is { } rr && !rr.Buttons.Single && (rr.Buttons.Dead & 4) == 0 && !Locked)
+                        SetTimer(_discs, 7, 420, 0);
+                }
                 Paint();
                 return 0;
             case WM_MOUSELEAVE:
+                KillTimer(_discs, 7);
                 _inside = false;
                 _over = -1;
                 Paint();
@@ -608,6 +617,7 @@ internal sealed class ButtonCover
                 ToFront(_window);
                 return 0;
             case WM_LBUTTONDOWN or WM_LBUTTONDBLCLK:
+                KillTimer(_discs, 7);
                 _pressed = At(x, y);
                 if (_pressed >= 0) SetCapture(_discs);
                 Paint();
@@ -675,9 +685,22 @@ internal sealed class ButtonCover
     /// <summary>Not on this thread, which shares its mouse with the program: here it would wait until the program has time for it.</summary>
     static void ToFront(IntPtr window) => ThreadPool.QueueUserWorkItem(_ => SetForegroundWindow(window));
 
+    void OfferTile()
+    {
+        if (_over != 2 || _pressed >= 0 || Locked || !GetWindowRect(_discs, out RECT r)) return;
+        var (cx, cy) = ExplorerCorner.Centre(_look, 2);
+        int half = (int)Math.Round(10 * _look.Scale), x = r.Left + (int)cx, y = r.Top + (int)cy;
+        TilePopover.GreenHovered?.Invoke(_window, new RECT { Left = x - half, Top = y - half, Right = x + half, Bottom = y + half });
+    }
+
     void Choose(int button)
     {
         if (_row is not { } row || (row.Buttons.Dead >> button & 1) != 0 || button > 0 && row.Buttons.Single) return;
+        if (button == 1 && WindowScale.OnMinimize?.Invoke(_window, () =>
+        {
+            InOneStep(false);
+            PostMessage(_window, WM_SYSCOMMAND, SC_MINIMIZE, 0);
+        }) == true) return;
         if (button == 2) _all.Filling(_window);
         InOneStep(button == 0);
         PostMessage(_window, WM_SYSCOMMAND, button switch { 0 => SC_CLOSE, 1 => SC_MINIMIZE, _ => IsZoomed(_window) ? SC_RESTORE : SC_MAXIMIZE }, 0);

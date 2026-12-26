@@ -35,7 +35,7 @@ internal sealed class SystemChanges
     /// </summary>
     public void KeepForNextStart(string? still)
     {
-        if (still is null || _settings.MacWallpaper || !WallpaperSetting.CanReturn() || !WallpaperIsHere) return;
+        if (still is null || _settings.MacWallpaper || Scene.IsBuiltIn(_settings.LiveVideo) || !WallpaperSetting.CanReturn() || !WallpaperIsHere) return;
         _journal.Change("wallpaper", () => WallpaperSetting.SetPicture(still));
     }
 
@@ -45,7 +45,7 @@ internal sealed class SystemChanges
     /// </summary>
     public bool ReturnWallpaper()
     {
-        if (_settings.MacWallpaper) return true;
+        if (_settings.MacWallpaper || Scene.IsBuiltIn(_settings.LiveVideo)) return true;
         if (!WallpaperIsHere) return false;
         Undo("wallpaper", IsOurPicture);
         return true;
@@ -77,7 +77,9 @@ internal sealed class SystemChanges
             Undo("theme", _ => true);
             return;
         }
-        bool dark = _settings.Appearance == ThemeChoice.Dark;
+        bool dark = _settings.Appearance == ThemeChoice.Auto
+            ? AutoAppearance.IsDark(DateTime.Now.TimeOfDay)
+            : _settings.Appearance == ThemeChoice.Dark;
         if (ThemeSetting.WindowsIsDark() == dark) return; // Windows already looks like that
         Change("theme", Say.It("Before changing dark or light mode", "Sebelum mengubah mode gelap/terang"), () => ThemeSetting.Set(dark));
     }
@@ -85,7 +87,8 @@ internal sealed class SystemChanges
     void ApplyWallpaper()
     {
         WallpaperBlocked = false;
-        if (!_settings.MacWallpaper)
+        bool builtIn = Scene.IsBuiltIn(_settings.LiveVideo);
+        if (!_settings.MacWallpaper && !builtIn)
         {
             if (_ourWallpaper is not null) ReturnWallpaper(); // one that stands in at the start stays a moment longer
             _ourWallpaper = null;
@@ -97,7 +100,7 @@ internal sealed class SystemChanges
             return;
         }
         var (w, h) = ScreenPixels();
-        string path = Art.Wallpaper(w, h, Theme.Dark);
+        string path = builtIn ? Art.ThemeWallpaper(_settings.LiveVideo!, w, h) : Art.Wallpaper(w, h, Theme.Dark);
         if (path == _ourWallpaper) return;
         if (_journal.Holds("wallpaper") && RegValues.Text(new WallpaperSetting().Read()["Wallpaper"]) == path)
         {
