@@ -290,8 +290,8 @@ public partial class App : Application
     /// <summary>The look of the windows: File Explorer in glass, and the round buttons of the others.</summary>
     void ApplyExplorer()
     {
-        _explorer?.Set(_settings.GlassExplorer, _settings.ExplorerToolbar);
-        _buttons?.Set(_settings.RoundButtons, _settings.GlassExplorer);
+        _explorer?.Set(_settings.GlassExplorer, _settings.ExplorerToolbar, _settings.LightExplorerGlass);
+        _buttons?.Set(_settings.RoundButtons, _explorer?.Style == ExplorerStyle.DarkGlass);
     }
 
     void ApplyFeatures()

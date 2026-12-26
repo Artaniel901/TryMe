@@ -30,7 +30,7 @@ TryMe's own code drew the pictures on this page, with sample data: the song, the
 | Mission Control | All open windows side by side (skipped when no window is open) | Ctrl+Alt+Up, 3-finger swipe up, or the top left corner |
 | App switcher | One icon per app | Alt+Tab |
 | Space slide and touchpad gestures | Smooth horizontal slide directly between open apps or virtual desktops while Menu Bar and Dock stay pinned | 3-finger swipe left/right (apps), up (Mission Control), down (Desktop); 4-finger pinch (Launchpad), spread (Desktop); Ctrl+Win+Left/Right (virtual desktops) |
-| File Explorer | Dark glass and three round window buttons | Every File Explorer window when Windows is in Dark mode with transparency effects on |
+| File Explorer | Dark glass and left round buttons in Dark mode; light Acrylic title bar, subtle translucency (~88%) and right round buttons in Light mode | Every File Explorer window while Windows transparency effects are on |
 | Round window buttons | Matching red, yellow and green round buttons covering native caption buttons in other apps | Top right of other app windows (games, admin and anti-cheat apps excluded) |
 | Desktop | A large clock, an edge light that moves with your music, built-in static themes, and optional video wallpapers | Always there |
 
@@ -63,7 +63,7 @@ These are on from the start. Each has a switch in Settings (Windows logo, **TryM
 - Desktop icons are hidden. The files stay where they are, and Launchpad lists the shortcuts.
 - A new app window that would fill the screen opens in a smaller size. Games and full screen video are left alone.
 - A full screen app goes to the Dock when you switch to another app.
-- File Explorer turns into dark glass when Windows is in Dark mode with transparency effects on. Its row with New, Sort and View is hidden; the three dots next to the round buttons hold those commands and **Show Toolbar**.
+- File Explorer turns into dark glass when Windows is in Dark mode with transparency effects on (with its command row moved into the three dots next to the round buttons). In Windows Light mode, TryMe applies light Acrylic to the title bar and subtle whole-window translucency (~88%) with round buttons on the top right; you can turn that off in Settings.
 - Other app windows get matching round window buttons in their top right corner. Admin windows, games and anti-cheat apps are left alone.
 - Hovering the round green button for 0.4 s opens the 8-slot window tiling menu; clicking the round yellow button scales the window into its Dock icon.
 - Pressing Space on a selected item in File Explorer opens Quick Look. It stays off while renaming a file or typing in the search box.
@@ -114,7 +114,7 @@ To remove TryMe, turn off **Start with Windows**, quit, check that your taskbar 
 
 TryMe runs entirely from outside Windows and other apps (no DLL injection, no explorer hooks, no administrator privileges). That design keeps anti-cheat software happy and leaves Windows clean on quit, and it comes with real trade-offs:
 
-- File Explorer stays opaque in Windows Light mode or when Transparency effects are off. Windows draws Explorer text in black on solid white in Light mode, so dark glass would make filenames unreadable. To get transparent glass File Explorer on a fresh Light-mode PC, switch **Settings > Appearance > Mode** to **Dark** (or turn on Dark mode and Transparency effects in Windows). Settings shows the exact blocker directly under the File Explorer checkbox.
+- Full background blur behind the File Explorer file list works in Windows Dark mode only, because in Light mode Windows paints Explorer's file list in opaque white with black GDI text. In Light mode, TryMe uses light Acrylic on the title bar plus subtle whole-window translucency (~88% opacity, optional in Settings > Appearance) so the desktop stays visible without injecting DLLs into `explorer.exe`; text and thumbnails fade slightly with the window. When Windows Transparency effects are turned off, File Explorer stays native.
 - File Explorer's glass layout relies on matching Explorer's internal WinUI header height. TryMe tolerates small DPI rounding differences, and a future Windows 11 redesign can still change Explorer's child windows enough that TryMe leaves it alone. Column header bars stay black because nothing is injected into `explorer.exe`, Gallery stays opaque to keep photo colours accurate, and file pickers of other apps stay native.
 - Round buttons on other apps cover native caption buttons with live DWM thumbnails copied from neighbouring pixels of the title bar. On patterned or animated browser themes (such as Chrome themes), a faint rectangular seam can still show beside the dots. If an app draws custom buttons without standard hit-testing, resizes aggressively, or exposes a sliver of its native close button during a window zoom, Windows' red close hover fill can briefly bleed into the cover until the window settles.
 - Elevated apps (Task Manager, elevated terminals, installers), games, and Riot software keep their native Windows buttons. Windows UIPI blocks non-admin overlays over elevated windows, and games/anti-cheat paths are skipped on purpose.
@@ -128,7 +128,7 @@ TryMe runs entirely from outside Windows and other apps (no DLL injection, no ex
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\build.ps1   # build only
-dotnet test TryMe.Tests -c Release                         # 565 tests
+dotnet test TryMe.Tests -c Release                         # 572 tests
 ```
 
 The app is C# and WPF with no third-party NuGet dependencies (only xUnit for tests). `Starter/Start.cpp` is the small C++ helper for fast sign-in. Both share one binary image format, so keep `StartSheet.cs` and `Start.cpp` in sync when changing the startup picture.

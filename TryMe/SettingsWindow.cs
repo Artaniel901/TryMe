@@ -128,8 +128,10 @@ internal sealed class SettingsWindow : Window
                 : Say.It("Your own wallpaper comes back when you quit TryMe", "Wallpaper Anda kembali saat TryMe ditutup"));
         Check(Say.It("Use TryMe's pointers", "Pakai kursor TryMe"), settings.MacCursors, v => settings.MacCursors = v,
             Say.It("Your own pointers come back when you quit TryMe", "Kursor Anda kembali saat TryMe ditutup"));
-        string? explorerBlock = ExplorerGlass.BlockReason();
+        string? explorerBlock = ExplorerGlass.BlockReason(settings.LightExplorerGlass);
         Check(Say.It("Use TryMe's look in File Explorer", "Pakai tampilan TryMe di File Explorer"), settings.GlassExplorer, v => settings.GlassExplorer = v, explorerBlock);
+        Check(Say.It("Light translucency in File Explorer during Light mode", "Transparan ringan di File Explorer saat mode Terang"), settings.LightExplorerGlass, v => settings.LightExplorerGlass = v,
+            Say.It("Uses light Acrylic on the title bar and subtle whole-window translucency without injecting into Explorer", "Memakai Acrylic terang di baris judul dan transparan ringan tanpa menyuntikkan kode ke Explorer"));
         if (settings.GlassExplorer && explorerBlock is not null)
             _stack.Children.Add(new TextBlock { Text = explorerBlock, TextWrapping = TextWrapping.Wrap, Opacity = 0.72, FontSize = 11.5, Margin = new Thickness(24, 2, 0, 2) });
         Check(Say.It("Use round window buttons in other apps", "Pakai tombol jendela bulat di aplikasi lain"), settings.RoundButtons, v => settings.RoundButtons = v);

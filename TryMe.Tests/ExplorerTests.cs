@@ -324,6 +324,21 @@ public class ExplorerPlanTests
     public void Rows_height_tolerates_minor_dpi_rounding(double scale, int actual, bool expected) =>
         Assert.Equal(expected, ExplorerPlan.MatchesRowsHeight(actual, scale));
 
+    [Theory]
+    [InlineData(true, true, true, true, false, ExplorerStyle.DarkGlass)]
+    [InlineData(true, false, true, true, false, ExplorerStyle.DarkGlass)]
+    [InlineData(true, true, false, true, false, ExplorerStyle.LightTranslucent)]
+    [InlineData(true, false, false, true, false, ExplorerStyle.None)]
+    [InlineData(false, true, false, true, false, ExplorerStyle.None)]
+    [InlineData(true, true, false, false, false, ExplorerStyle.None)]
+    [InlineData(true, true, true, true, true, ExplorerStyle.None)]
+    public void ChooseStyle_picks_dark_glass_or_light_translucency_cleanly(
+        bool glass, bool lightOption, bool windowsDark, bool transparency, bool highContrast, ExplorerStyle expected)
+    {
+        Assert.Equal(expected, ExplorerPlan.ChooseStyle(glass, lightOption, windowsDark, transparency, highContrast));
+        Assert.InRange(ExplorerPlan.LightOpacity, (byte)200, (byte)245);
+    }
+
     // ---- the menu behind the three dots ----
 
     [Theory]

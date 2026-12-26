@@ -1,5 +1,8 @@
 namespace TryMe;
 
+/// <summary>Which glass style File Explorer should use right now.</summary>
+public enum ExplorerStyle { None, DarkGlass, LightTranslucent }
+
 /// <summary>
 /// Where the parts of a File Explorer window go, in pixels of its client area. Explorer has three rows at
 /// the top (tabs, address and search, commands) in one child window; they stay Explorer's own and are only
@@ -27,6 +30,17 @@ internal readonly record struct ExplorerPlan(int Gap, int CutFrom, int CutTo, in
     /// <summary>Allows minor DPI or Windows 11 XAML rounding differences (±1–8 px) in Explorer's header height.</summary>
     public static bool MatchesRowsHeight(int actual, double scale) =>
         actual > 0 && Math.Abs(actual - RowsHeight(scale)) <= Math.Max(4, Px(8, scale));
+
+    /// <summary>Whole-window alpha (~88%) for Light-mode File Explorer translucency without DLL injection.</summary>
+    public const byte LightOpacity = 224;
+
+    /// <summary>Selects Dark glass, Light translucency, or native Explorer based on preferences and Windows state.</summary>
+    public static ExplorerStyle ChooseStyle(bool glassExplorer, bool lightTranslucent, bool windowsIsDark, bool transparencyOn, bool highContrast)
+    {
+        if (!glassExplorer || !transparencyOn || highContrast) return ExplorerStyle.None;
+        if (windowsIsDark) return ExplorerStyle.DarkGlass;
+        return lightTranslucent ? ExplorerStyle.LightTranslucent : ExplorerStyle.None;
+    }
 
     /// <summary>The rows beside the left column, and the page right below them.</summary>
     /// <param name="tabs">The row with the tabs shows: there is more than one.</param>

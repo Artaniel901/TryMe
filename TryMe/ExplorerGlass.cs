@@ -17,9 +17,14 @@ internal sealed class ExplorerGlass(Action<IntPtr, ExplorerButtons, RECT?> menu)
 
     readonly ConcurrentDictionary<IntPtr, GlassWindow> _windows = new();
     readonly ConcurrentDictionary<IntPtr, bool> _plain = new(); // stay as Windows has them, like the old Control Panel
+    readonly ConcurrentDictionary<IntPtr, byte> _light = new(); // Light-mode Explorer windows with whole-window translucency
     readonly Action<IntPtr, ExplorerButtons, RECT?> _menu = menu;
     Thread? _listener;
     uint _thread;
+    volatile bool _lightOn;
+
+    /// <summary>Which style is currently active for File Explorer windows.</summary>
+    public ExplorerStyle Style => _listener is not null ? ExplorerStyle.DarkGlass : _lightOn ? ExplorerStyle.LightTranslucent : ExplorerStyle.None;
 
     /// <summary>Whether Explorer's own row with New, Sort and View shows.</summary>
     public bool Toolbar { get; private set; }
@@ -36,29 +41,42 @@ internal sealed class ExplorerGlass(Action<IntPtr, ExplorerButtons, RECT?> menu)
     // ---- on and off --------------------------------------------------------------------------------
 
     /// <summary>Called at the start, after a change of the settings, and when light and dark or the contrast of Windows changed.</summary>
-    public void Set(bool on, bool toolbar)
+    public void Set(bool on, bool toolbar, bool lightTranslucent = true)
     {
-        on &= Suits();
+        ExplorerStyle wanted = ExplorerPlan.ChooseStyle(on, lightTranslucent, ThemeSetting.WindowsIsDark(),
+            Backdrop.TransparencyEffectsOn(), System.Windows.SystemParameters.HighContrast);
         bool other = toolbar != Toolbar;
         Toolbar = toolbar;
-        if (on && _listener is null) Start();
-        else if (!on && _listener is not null) Stop();
-        else if (!on) Task.Run(Restore);
-        else if (other) Renew();
+
+        if (wanted == ExplorerStyle.DarkGlass)
+        {
+            StopLight();
+            if (_listener is null) Start();
+            else if (other) Renew();
+        }
+        else if (wanted == ExplorerStyle.LightTranslucent)
+        {
+            if (_listener is not null) StopDark();
+            _lightOn = true;
+            ApplyLightAll();
+        }
+        else
+        {
+            StopLight();
+            if (_listener is not null) StopDark();
+            else Task.Run(Restore);
+        }
     }
 
-    /// <summary>The glass is dark and the writing on it is Explorer's, so Explorer has to write in white. Without transparency in Windows there is no glass.</summary>
-    static bool Suits() => ThemeSetting.WindowsIsDark() && Backdrop.TransparencyEffectsOn() && !System.Windows.SystemParameters.HighContrast;
-
     /// <summary>Plain-language reason why glass File Explorer is currently inactive, or null when ready.</summary>
-    public static string? BlockReason()
+    public static string? BlockReason(bool lightTranslucent = true)
     {
         if (System.Windows.SystemParameters.HighContrast)
             return Say.It("Disabled while Windows High Contrast is on.", "Nonaktif saat mode Kontras Tinggi Windows menyala.");
-        if (!ThemeSetting.WindowsIsDark())
-            return Say.It("Windows is in Light mode. Pick Dark mode above (or Windows Dark mode) for transparent glass File Explorer.", "Windows sedang mode Terang. Pilih Mode Gelap di atas (atau mode gelap Windows) agar File Explorer menjadi kaca transparan.");
         if (!Backdrop.TransparencyEffectsOn())
             return Say.It("Turn on Transparency effects in Windows Settings > Personalization > Colors.", "Aktifkan efek Transparansi di Pengaturan Windows > Personalisasi > Warna.");
+        if (!ThemeSetting.WindowsIsDark() && !lightTranslucent)
+            return Say.It("Windows is in Light mode. Turn on Light translucency below, or switch Mode to Dark.", "Windows sedang mode Terang. Aktifkan transparan ringan di bawah, atau pilih Mode Gelap.");
         return null;
     }
 
@@ -72,6 +90,12 @@ internal sealed class ExplorerGlass(Action<IntPtr, ExplorerButtons, RECT?> menu)
 
     /// <summary>Give every window back to Explorer. One that does not answer is not waited for.</summary>
     public void Stop()
+    {
+        StopLight();
+        StopDark();
+    }
+
+    void StopDark()
     {
         if (_listener is null) return;
         PostThreadMessageW(_thread, WM_QUIT, 0, 0);
@@ -91,13 +115,74 @@ internal sealed class ExplorerGlass(Action<IntPtr, ExplorerButtons, RECT?> menu)
     public void Renew()
     {
         if (_listener is not null) PostThreadMessageW(_thread, Again, 0, 0);
+        else if (_lightOn) ApplyLightAll();
     }
 
     /// <summary>A window of any program was opened. Most have been seen earlier, when they were made.</summary>
     public void OnCreated(IntPtr window)
     {
         if (_listener is not null) PostThreadMessageW(_thread, Take, window, 0);
+        else if (_lightOn && IsExplorer(window)) ApplyLight(window);
     }
+
+    void ApplyLightAll()
+    {
+        foreach (IntPtr old in _light.Keys) if (!IsWindow(old)) _light.TryRemove(old, out _);
+        foreach (IntPtr window in Explorers()) ApplyLight(window);
+    }
+
+    void ApplyLight(IntPtr window)
+    {
+        try
+        {
+            if (window == 0 || !IsWindow(window) || IsOldControlPanel(window)) return;
+            long ex = GetWindowLongPtr(window, GWL_EXSTYLE);
+            if ((ex & LiveNative.WS_EX_LAYERED) == 0) SetWindowLongPtr(window, GWL_EXSTYLE, ex | LiveNative.WS_EX_LAYERED);
+            LiveNative.SetLayeredWindowAttributes(window, 0, ExplorerPlan.LightOpacity, 2);
+            int acrylic = 3; // DWMSBT_TRANSIENTWINDOW: frosted light acrylic in the top tab/title strip
+            LiveNative.DwmSetWindowAttribute(window, 38, ref acrylic, sizeof(int));
+            _light[window] = 1;
+        }
+        catch (Exception e) { Log.Write(e); }
+    }
+
+    void StopLight()
+    {
+        _lightOn = false;
+        foreach (IntPtr window in _light.Keys.ToArray())
+        {
+            _light.TryRemove(window, out _);
+            if (IsWindow(window)) UndressLight(window);
+        }
+    }
+
+    static bool IsOldControlPanel(IntPtr window)
+    {
+        bool old = false;
+        EnumChildWindows(window, (h, _) => !(old = ClassName(h) == "ReBarWindow32"), 0);
+        return old;
+    }
+
+    static void UndressLight(IntPtr window)
+    {
+        try
+        {
+            long ex = GetWindowLongPtr(window, GWL_EXSTYLE);
+            if ((ex & LiveNative.WS_EX_LAYERED) != 0)
+            {
+                LiveNative.SetLayeredWindowAttributes(window, 0, 255, 2);
+                SetWindowLongPtr(window, GWL_EXSTYLE, ex & ~LiveNative.WS_EX_LAYERED);
+            }
+            int tabbed = 4; // Windows 11 File Explorer default Mica Alt backdrop
+            LiveNative.DwmSetWindowAttribute(window, 38, ref tabbed, sizeof(int));
+        }
+        catch (Exception e) { Log.Write(e); }
+    }
+
+    static bool IsLightDressed(IntPtr window) =>
+        (GetWindowLongPtr(window, GWL_EXSTYLE) & LiveNative.WS_EX_LAYERED) != 0
+        && LiveNative.GetLayeredWindowAttributes(window, out _, out byte alpha, out uint flags)
+        && (flags & 2) != 0 && alpha == ExplorerPlan.LightOpacity;
 
     /// <summary>Whether this window gets its look here, now or in a moment.</summary>
     public bool Has(IntPtr window) => _listener is not null && !Unknown && !_plain.ContainsKey(window) && IsExplorer(window);
@@ -114,7 +199,10 @@ internal sealed class ExplorerGlass(Action<IntPtr, ExplorerButtons, RECT?> menu)
         try
         {
             foreach (IntPtr window in Explorers())
+            {
                 if (GlassWindow.IsDressed(window)) GlassWindow.Undress(window);
+                else if (IsLightDressed(window)) UndressLight(window);
+            }
         }
         catch (Exception e) { Log.Write(e); }
     }
@@ -196,6 +284,7 @@ internal sealed class ExplorerGlass(Action<IntPtr, ExplorerButtons, RECT?> menu)
 
     [DllImport("user32.dll")] static extern int GetMessageW(out LiveNative.MSG m, IntPtr window, uint min, uint max);
     [DllImport("user32.dll")] static extern bool PostThreadMessageW(uint thread, uint message, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr window, EnumWindowsProc each, IntPtr l);
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHParseDisplayName(string name, IntPtr bind, out IntPtr id, uint ask, out uint told);
     [DllImport("shell32.dll")] static extern int SHGetNameFromIDList(IntPtr id, int kind, out IntPtr name);

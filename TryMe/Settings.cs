@@ -26,6 +26,8 @@ public sealed class Settings
     public bool FullscreenSpaces { get; set; } = true;
     /// <summary>File Explorer in dark glass, with round window buttons.</summary>
     public bool GlassExplorer { get; set; } = true;
+    /// <summary>Light translucency (~88% opacity + light acrylic title bar) in File Explorer while Windows is in Light mode.</summary>
+    public bool LightExplorerGlass { get; set; } = true;
     /// <summary>In that look, Explorer's own row with New, Sort and View shows as well.</summary>
     public bool ExplorerToolbar { get; set; }
     /// <summary>The same round window buttons in the windows of other programs.</summary>
